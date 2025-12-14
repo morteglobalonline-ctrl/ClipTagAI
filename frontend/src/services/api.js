@@ -349,7 +349,10 @@ export const ingestAPI = {
 /**
  * UNIFIED JOB POLLING UTILITY
  * 
- * ALL tools must use this - no custom polling logic allowed
+ * v1.0 Flow:
+ * 1. Poll GET /jobs/{id}/status for lightweight status
+ * 2. When status === 'completed', fetch GET /jobs/{id} for output_data
+ * 3. Call onUpdate with full job data
  * 
  * @param {string} jobId - The job ID to poll
  * @param {function} onUpdate - Callback for status updates: (job) => void
@@ -370,29 +373,53 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
     if (stopped) return;
     
     try {
-      // Use GET /jobs/{id} - the ONLY source of truth
-      const job = await jobsAPI.get(jobId);
+      // Step 1: Poll /jobs/{id}/status for lightweight status check
+      const status = await jobsAPI.getStatus(jobId);
       
-      // Call update callback with full job data
-      onUpdate({
-        status: job.status,
-        progress: job.progress || 0,
-        output_data: job.output_data || null,
-        error: job.error_message || null,
-        completed_at: job.completed_at,
-      });
-      
-      // Check terminal states
-      if (job.status === 'completed' || job.status === 'failed' || job.status === 'cancelled') {
+      // Check if completed - need to fetch full job details
+      if (status.status === 'completed') {
         stopped = true;
+        
+        // Step 2: Fetch full job details with output_data
+        const fullJob = await jobsAPI.get(jobId);
+        
+        onUpdate({
+          status: 'completed',
+          progress: 100,
+          output_data: fullJob.output_data || null,
+          error: null,
+          completed_at: fullJob.completed_at,
+        });
         return;
       }
       
-      // Continue polling if not terminal
+      // Check if failed
+      if (status.status === 'failed' || status.status === 'cancelled') {
+        stopped = true;
+        onUpdate({
+          status: status.status,
+          progress: status.progress || 0,
+          output_data: null,
+          error: status.error_message || status.error || 'Job failed',
+          completed_at: status.completed_at,
+        });
+        return;
+      }
+      
+      // Still running - report progress
+      onUpdate({
+        status: status.status,
+        progress: status.progress || 0,
+        output_data: null,
+        error: null,
+      });
+      
+      // Continue polling
       attempts++;
       if (attempts < maxAttempts && !stopped) {
         timeoutId = setTimeout(poll, intervalMs);
       } else if (!stopped) {
+        stopped = true;
         onUpdate({
           status: 'failed',
           progress: 0,
@@ -402,11 +429,27 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
       }
     } catch (err) {
       // On error, report and stop
+      stopped = true;
       onUpdate({
         status: 'failed',
         progress: 0,
         output_data: null,
         error: err.message || 'Failed to fetch job status',
+      });
+    }
+  };
+  
+  // Start polling immediately
+  poll();
+  
+  // Return cleanup function
+  return () => {
+    stopped = true;
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+  };
+};
       });
       stopped = true;
     }
