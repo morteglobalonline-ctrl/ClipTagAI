@@ -1,17 +1,17 @@
 /**
- * Split Screen Tool - STABLE VERSION
- * Uses unified job polling from api.js
+ * Split Screen Tool - v1.0 STABLE (URL-only)
+ * Uploads temporarily disabled for stabilization
  */
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   SplitSquareVertical, Loader2, Download, CheckCircle, 
-  Upload, Link as LinkIcon, X, AlertCircle
+  AlertCircle, AlertTriangle, Link as LinkIcon
 } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Progress } from '../../ui/progress';
 import { ComingSoonBadge } from '../../shared/ComingSoon';
-import api, { pollJob, getOutputUrl, toolsAPI, videosAPI, ingestAPI, isYouTubeUrl } from '../../../services/api';
+import { pollJob, getOutputUrl, toolsAPI, isYouTubeUrl, ingestAPI } from '../../../services/api';
 
 const layoutOptions = [
   { 
@@ -40,17 +40,13 @@ const layoutOptions = [
 const SplitScreenTool = () => {
   const [selectedLayout, setSelectedLayout] = useState('top_bottom');
   
-  // Video A (Top) state
-  const [videoAMethod, setVideoAMethod] = useState('url');
+  // Video URLs (URL-only mode for v1.0)
   const [videoAUrl, setVideoAUrl] = useState('');
-  const [videoAFile, setVideoAFile] = useState(null);
-  const [videoAUploading, setVideoAUploading] = useState(false);
-  
-  // Video B (Bottom) state
-  const [videoBMethod, setVideoBMethod] = useState('url');
   const [videoBUrl, setVideoBUrl] = useState('');
-  const [videoBFile, setVideoBFile] = useState(null);
-  const [videoBUploading, setVideoBUploading] = useState(false);
+  
+  // YouTube ingestion state
+  const [isIngestingA, setIsIngestingA] = useState(false);
+  const [isIngestingB, setIsIngestingB] = useState(false);
   
   // Processing state
   const [isProcessing, setIsProcessing] = useState(false);
@@ -61,8 +57,6 @@ const SplitScreenTool = () => {
   // Result state
   const [result, setResult] = useState(null);
   
-  const fileInputARef = useRef(null);
-  const fileInputBRef = useRef(null);
   const stopPollingRef = useRef(null);
 
   // Check if layout is available
@@ -80,85 +74,12 @@ const SplitScreenTool = () => {
     };
   }, []);
 
-  // Handle file upload
-  const handleFileUpload = async (file, position) => {
-    if (position === 'A') {
-      setVideoAUploading(true);
-      setVideoAFile(file);
-    } else {
-      setVideoBUploading(true);
-      setVideoBFile(file);
-    }
-
-    try {
-      const response = await videosAPI.upload(file);
-      const uploadedUrl = response.url;
-      
-      if (position === 'A') {
-        setVideoAUrl(uploadedUrl);
-        setVideoAUploading(false);
-      } else {
-        setVideoBUrl(uploadedUrl);
-        setVideoBUploading(false);
-      }
-    } catch (err) {
-      setError(`Upload failed: ${err.message}`);
-      if (position === 'A') {
-        setVideoAUploading(false);
-        setVideoAFile(null);
-      } else {
-        setVideoBUploading(false);
-        setVideoBFile(null);
-      }
-    }
-  };
-
-  // Handle YouTube URL ingestion
-  const handleYouTubeIngest = async (url, position) => {
-    if (position === 'A') {
-      setVideoAUploading(true);
-    } else {
-      setVideoBUploading(true);
-    }
-    
-    setStatusMessage('Downloading YouTube video...');
-    
-    try {
-      const response = await ingestAPI.youtube(url);
-      const mediaUrl = response.media_url;
-      
-      if (position === 'A') {
-        setVideoAUrl(mediaUrl);
-        setVideoAUploading(false);
-      } else {
-        setVideoBUrl(mediaUrl);
-        setVideoBUploading(false);
-      }
-      setStatusMessage('');
-    } catch (err) {
-      setError(`YouTube download failed: ${err.message}`);
-      if (position === 'A') {
-        setVideoAUploading(false);
-      } else {
-        setVideoBUploading(false);
-      }
-      setStatusMessage('');
-    }
-  };
-
   // Check if we can create split screen
   const canCreate = () => {
     if (!isLayoutAvailable(selectedLayout)) return false;
-    
-    const hasVideoA = videoAMethod === 'upload' 
-      ? videoAFile && videoAUrl 
-      : videoAUrl.trim().length > 0;
-    
-    const hasVideoB = videoBMethod === 'upload'
-      ? videoBFile && videoBUrl
-      : videoBUrl.trim().length > 0;
-    
-    return hasVideoA && hasVideoB && !isProcessing && !videoAUploading && !videoBUploading;
+    const hasVideoA = videoAUrl.trim().length > 0;
+    const hasVideoB = videoBUrl.trim().length > 0;
+    return hasVideoA && hasVideoB && !isProcessing && !isIngestingA && !isIngestingB;
   };
 
   // Handle create split screen
@@ -176,17 +97,27 @@ const SplitScreenTool = () => {
       let finalVideoBUrl = videoBUrl;
       
       // Handle YouTube URLs for Video A
-      if (videoAMethod === 'url' && isYouTubeUrl(videoAUrl)) {
+      if (isYouTubeUrl(videoAUrl)) {
         setStatusMessage('Downloading YouTube video (Top)...');
-        const ingestResponse = await ingestAPI.youtube(videoAUrl);
-        finalVideoAUrl = ingestResponse.media_url;
+        setIsIngestingA(true);
+        try {
+          const ingestResponse = await ingestAPI.youtube(videoAUrl);
+          finalVideoAUrl = ingestResponse.media_url;
+        } finally {
+          setIsIngestingA(false);
+        }
       }
       
       // Handle YouTube URLs for Video B
-      if (videoBMethod === 'url' && isYouTubeUrl(videoBUrl)) {
+      if (isYouTubeUrl(videoBUrl)) {
         setStatusMessage('Downloading YouTube video (Bottom)...');
-        const ingestResponse = await ingestAPI.youtube(videoBUrl);
-        finalVideoBUrl = ingestResponse.media_url;
+        setIsIngestingB(true);
+        try {
+          const ingestResponse = await ingestAPI.youtube(videoBUrl);
+          finalVideoBUrl = ingestResponse.media_url;
+        } finally {
+          setIsIngestingB(false);
+        }
       }
       
       setStatusMessage('Creating split screen video...');
@@ -246,102 +177,12 @@ const SplitScreenTool = () => {
       stopPollingRef.current();
     }
     setVideoAUrl('');
-    setVideoAFile(null);
     setVideoBUrl('');
-    setVideoBFile(null);
     setResult(null);
     setError('');
     setProgress(0);
     setStatusMessage('');
   };
-
-  // Video input component
-  const VideoInput = ({ position, method, setMethod, url, setUrl, file, setFile, uploading, fileInputRef }) => (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <label className="text-sm font-medium text-gray-300">
-          Video {position} ({position === 'A' ? 'Top' : 'Bottom'})
-        </label>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setMethod('url')}
-            className={`px-3 py-1 text-xs rounded ${
-              method === 'url' 
-                ? 'bg-purple-600 text-white' 
-                : 'bg-gray-700 text-gray-400 hover:text-white'
-            }`}
-          >
-            <LinkIcon className="w-3 h-3 inline mr-1" />
-            URL
-          </button>
-          <button
-            onClick={() => setMethod('upload')}
-            className={`px-3 py-1 text-xs rounded ${
-              method === 'upload' 
-                ? 'bg-purple-600 text-white' 
-                : 'bg-gray-700 text-gray-400 hover:text-white'
-            }`}
-          >
-            <Upload className="w-3 h-3 inline mr-1" />
-            Upload
-          </button>
-        </div>
-      </div>
-
-      {method === 'url' ? (
-        <Input
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="Enter video URL (MP4, MOV, or YouTube)"
-          className="bg-gray-800/50 border-gray-700"
-          disabled={isProcessing}
-        />
-      ) : (
-        <div>
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={(e) => {
-              const f = e.target.files[0];
-              if (f) handleFileUpload(f, position);
-            }}
-            accept="video/*"
-            className="hidden"
-          />
-          {file ? (
-            <div className="flex items-center gap-2 bg-gray-800/50 rounded-lg p-3 border border-gray-700">
-              <CheckCircle className="w-4 h-4 text-green-400" />
-              <span className="text-sm text-gray-300 truncate flex-1">{file.name}</span>
-              <button
-                onClick={() => {
-                  setFile(null);
-                  setUrl('');
-                }}
-                className="text-gray-500 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading || isProcessing}
-              className="w-full p-4 border-2 border-dashed border-gray-700 rounded-lg hover:border-purple-500 transition-colors text-gray-400 hover:text-white"
-            >
-              {uploading ? (
-                <Loader2 className="w-5 h-5 animate-spin mx-auto" />
-              ) : (
-                <>
-                  <Upload className="w-5 h-5 mx-auto mb-2" />
-                  <span className="text-sm">Click to upload video</span>
-                </>
-              )}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
 
   return (
     <div className="space-y-6">
@@ -353,6 +194,17 @@ const SplitScreenTool = () => {
         <div>
           <h2 className="text-xl font-semibold text-white">Split Screen</h2>
           <p className="text-gray-400 text-sm">Combine two videos into one</p>
+        </div>
+      </div>
+
+      {/* v1.0 Stabilization Banner */}
+      <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 flex items-start gap-3">
+        <AlertTriangle className="w-5 h-5 text-yellow-400 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-yellow-400 font-medium text-sm">v1.0 Stabilization Mode</p>
+          <p className="text-gray-400 text-sm">
+            Uploads are temporarily disabled. Please use direct MP4/MOV URLs or YouTube links.
+          </p>
         </div>
       </div>
 
@@ -386,20 +238,13 @@ const SplitScreenTool = () => {
           
           {/* Actions */}
           <div className="flex gap-3">
-            <Button
-              asChild
-              className="bg-blue-600 hover:bg-blue-700"
-            >
+            <Button asChild className="bg-blue-600 hover:bg-blue-700">
               <a href={result.outputUrl} download>
                 <Download className="w-4 h-4 mr-2" />
                 Download MP4
               </a>
             </Button>
-            <Button
-              onClick={handleReset}
-              variant="outline"
-              className="border-gray-600"
-            >
+            <Button onClick={handleReset} variant="outline" className="border-gray-600">
               Create Another
             </Button>
           </div>
@@ -484,30 +329,45 @@ const SplitScreenTool = () => {
             </div>
           </div>
 
-          {/* Video Inputs */}
-          <VideoInput
-            position="A"
-            method={videoAMethod}
-            setMethod={setVideoAMethod}
-            url={videoAUrl}
-            setUrl={setVideoAUrl}
-            file={videoAFile}
-            setFile={setVideoAFile}
-            uploading={videoAUploading}
-            fileInputRef={fileInputARef}
-          />
+          {/* Video A (Top) URL Input */}
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-300">
+              <LinkIcon className="w-4 h-4" />
+              Video A (Top)
+            </label>
+            <Input
+              value={videoAUrl}
+              onChange={(e) => setVideoAUrl(e.target.value)}
+              placeholder="Enter video URL (MP4, MOV, or YouTube)"
+              className="bg-gray-800/50 border-gray-700"
+              disabled={isProcessing}
+            />
+            {isYouTubeUrl(videoAUrl) && (
+              <p className="text-yellow-400 text-xs">
+                ⚠️ YouTube downloads may be limited on some servers
+              </p>
+            )}
+          </div>
 
-          <VideoInput
-            position="B"
-            method={videoBMethod}
-            setMethod={setVideoBMethod}
-            url={videoBUrl}
-            setUrl={setVideoBUrl}
-            file={videoBFile}
-            setFile={setVideoBFile}
-            uploading={videoBUploading}
-            fileInputRef={fileInputBRef}
-          />
+          {/* Video B (Bottom) URL Input */}
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-300">
+              <LinkIcon className="w-4 h-4" />
+              Video B (Bottom)
+            </label>
+            <Input
+              value={videoBUrl}
+              onChange={(e) => setVideoBUrl(e.target.value)}
+              placeholder="Enter video URL (MP4, MOV, or YouTube)"
+              className="bg-gray-800/50 border-gray-700"
+              disabled={isProcessing}
+            />
+            {isYouTubeUrl(videoBUrl) && (
+              <p className="text-yellow-400 text-xs">
+                ⚠️ YouTube downloads may be limited on some servers
+              </p>
+            )}
+          </div>
 
           {/* Create Button */}
           <Button
