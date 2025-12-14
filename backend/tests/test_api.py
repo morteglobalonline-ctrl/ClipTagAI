@@ -184,7 +184,6 @@ class TestTools:
     
     @pytest.mark.asyncio
     async def test_auto_clip(self):
-        global JOB_ID
         async with httpx.AsyncClient() as client:
             response = await client.post(
                 f"{BASE_URL}/tools/auto-clip",
@@ -201,7 +200,6 @@ class TestTools:
             assert "project_id" in data
             assert "job_id" in data
             assert data["status"] == "queued"
-            JOB_ID = data["job_id"]
     
     @pytest.mark.asyncio
     async def test_split_screen(self):
@@ -221,6 +219,8 @@ class TestTools:
     
     @pytest.mark.asyncio
     async def test_voiceover(self):
+        """Test voiceover tool - also sets JOB_ID for job status tests"""
+        global JOB_ID
         async with httpx.AsyncClient() as client:
             response = await client.post(
                 f"{BASE_URL}/tools/voiceover",
@@ -236,6 +236,8 @@ class TestTools:
             assert "job_id" in data
             assert "project_id" in data
             assert data["status"] == "queued"
+            # Use voiceover job for job status tests (always succeeds quickly)
+            JOB_ID = data["job_id"]
 
 
 class TestJobs:
