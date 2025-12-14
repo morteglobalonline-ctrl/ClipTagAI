@@ -143,22 +143,30 @@ class YouTubeService:
             await loop.run_in_executor(None, download)
             
             # Verify file exists
-            if not output_path.exists():
-                # yt-dlp might add .mp4 extension
-                possible_paths = [
-                    output_path,
-                    Path(str(output_path) + '.mp4'),
-                    Path(str(output_path).replace('.mp4', '') + '.mp4'),
-                ]
-                
-                output_path = None
-                for p in possible_paths:
-                    if p.exists():
-                        output_path = p
-                        break
-                
-                if not output_path:
-                    return False, {}, "Download completed but file not found"
+            # yt-dlp might create file with different extension
+            final_path = None
+            possible_paths = [
+                output_path,
+                Path(str(output_path) + '.mp4'),
+                Path(str(output_path).replace('.mp4', '') + '.mp4'),
+                Path(str(output_path).replace('.mp4', '') + '.webm'),
+                Path(str(output_path).replace('.mp4', '') + '.mkv'),
+            ]
+            
+            # Also check for any file starting with our unique_id
+            for f in self.media_dir.glob(f"yt_{unique_id}*"):
+                possible_paths.append(f)
+            
+            for p in possible_paths:
+                if p.exists() and p.stat().st_size > 1000:
+                    final_path = p
+                    break
+            
+            if not final_path:
+                return False, {}, "Download completed but file not found"
+            
+            # If not mp4, we keep the original format
+            output_path = final_path
             
             # Get file size
             file_size = output_path.stat().st_size
