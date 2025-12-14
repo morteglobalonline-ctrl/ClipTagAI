@@ -334,6 +334,73 @@ class JobService:
             # Cleanup source file (keep output clips)
             video_processor.cleanup_temp_files(source_path)
     
+    async def _process_transcription(self, job: Job) -> Dict[str, Any]:
+        """
+        REAL Transcription Processing using faster-whisper
+        Downloads video, extracts audio, transcribes, returns real SRT
+        """
+        from services.transcription_service import transcription_service
+        from services.video_processor import video_processor
+        
+        job_id = job.id
+        input_data = job.input_data
+        
+        # Get parameters
+        video_url = input_data.get('video_url')
+        language = input_data.get('language')  # None = auto-detect
+        
+        if not video_url:
+            raise ValueError("Video URL is required")
+        
+        # Progress callback
+        async def update_progress(progress: int, message: str):
+            await self.update_job_status(job_id, JobStatus.RUNNING, progress=progress)
+            await self.add_job_log(job_id, message)
+        
+        await update_progress(5, "Starting transcription...")
+        
+        # Generate unique filename for source video
+        unique_id = str(uuid.uuid4())[:8]
+        source_file = f"transcribe_source_{unique_id}.mp4"
+        source_path = None
+        
+        try:
+            # Download source video
+            await update_progress(10, "Downloading video...")
+            success, source_path, error = await video_processor.download_video(video_url, source_file)
+            if not success:
+                raise ValueError(f"Failed to download video: {error}")
+            
+            # Run transcription
+            success, result, error = await transcription_service.transcribe(
+                source_path,
+                language=language,
+                progress_callback=update_progress
+            )
+            
+            if not success:
+                raise ValueError(f"Transcription failed: {error}")
+            
+            await update_progress(98, "Finalizing...")
+            
+            return {
+                'segments': result['segments'],
+                'plain_text': result['plain_text'],
+                'srt_url': result['srt_url'],
+                'txt_url': result['txt_url'],
+                'language': result['language'],
+                'language_probability': result['language_probability'],
+                'duration': result['duration'],
+                'word_count': result['word_count'],
+                'segment_count': result['segment_count'],
+                'status': 'completed'
+            }
+            
+        finally:
+            # Cleanup source file
+            if source_path:
+                video_processor.cleanup_temp_files(source_path)
+    
     async def _process_mocked(self, job: Job) -> Dict[str, Any]:
         """Mocked processing for other job types"""
         job_id = job.id
