@@ -1,12 +1,13 @@
 /**
  * Split Screen Tool - REAL IMPLEMENTATION
  * Creates actual split screen videos using ffmpeg backend
+ * Supports: Direct URLs, YouTube URLs
  */
 import React, { useState } from 'react';
-import { SplitSquareVertical, Play, Sparkles, Loader2, Download, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
+import { SplitSquareVertical, Loader2, Download, CheckCircle, XCircle, Youtube } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
-import { toolsAPI, jobsAPI, getOutputUrl, TOOL_STATUS } from '../../../services/api';
+import { toolsAPI, jobsAPI, ingestAPI, getOutputUrl, isYouTubeUrl, TOOL_STATUS } from '../../../services/api';
 import { ComingSoonBadge } from '../../shared/ComingSoon';
 
 const layoutOptions = [
@@ -56,38 +57,66 @@ const SplitScreenTool = () => {
     
     setIsProcessing(true);
     setProgress(0);
-    setStatusMessage('Creating split screen job...');
+    setStatusMessage('Preparing videos...');
     setError('');
     setResult(null);
     
     try {
-      // 1. Create the split screen job
+      let finalTopUrl = topVideoUrl.trim();
+      let finalBottomUrl = bottomVideoUrl.trim();
+      
+      // Handle YouTube URLs - download them first
+      const topIsYoutube = isYouTubeUrl(finalTopUrl);
+      const bottomIsYoutube = isYouTubeUrl(finalBottomUrl);
+      
+      if (topIsYoutube) {
+        setStatusMessage('Downloading top video from YouTube...');
+        setProgress(5);
+        const ingestResult = await ingestAPI.youtube(finalTopUrl);
+        finalTopUrl = ingestResult.media_url;
+        setProgress(topIsYoutube && bottomIsYoutube ? 25 : 40);
+      }
+      
+      if (bottomIsYoutube) {
+        setStatusMessage('Downloading bottom video from YouTube...');
+        setProgress(topIsYoutube ? 25 : 5);
+        const ingestResult = await ingestAPI.youtube(finalBottomUrl);
+        finalBottomUrl = ingestResult.media_url;
+        setProgress(40);
+      }
+      
+      // Create the split screen job
+      setStatusMessage('Creating split screen job...');
       const jobResponse = await toolsAPI.splitScreen({
         layout: selectedLayout,
-        topVideoUrl: topVideoUrl.trim(),
-        bottomVideoUrl: bottomVideoUrl.trim(),
+        topVideoUrl: finalTopUrl,
+        bottomVideoUrl: finalBottomUrl,
       });
       
       setStatusMessage('Processing videos...');
+      setProgress(50);
       
-      // 2. Poll for job completion
+      // Poll for job completion
       const completedJob = await jobsAPI.pollUntilComplete(
         jobResponse.job_id,
         (status) => {
-          setProgress(status.progress || 0);
-          if (status.progress < 30) {
-            setStatusMessage('Downloading videos...');
-          } else if (status.progress < 80) {
+          const baseProgress = 50;
+          const jobProgress = status.progress || 0;
+          setProgress(baseProgress + Math.floor(jobProgress / 2));
+          
+          if (jobProgress < 30) {
+            setStatusMessage('Preparing videos...');
+          } else if (jobProgress < 80) {
             setStatusMessage('Rendering split screen...');
           } else {
             setStatusMessage('Finalizing...');
           }
         },
-        2000, // Poll every 2 seconds
-        90    // Max 3 minutes
+        2000,
+        90
       );
       
-      // 3. Success!
+      // Success!
       setResult({
         videoUrl: getOutputUrl(completedJob.output_data.video_url || completedJob.output_data.download_url),
         duration: completedJob.output_data.duration,
@@ -186,28 +215,48 @@ const SplitScreenTool = () => {
         <div className="space-y-4">
           <div>
             <label className="block text-sm text-gray-400 mb-2">Top Video (Video A)</label>
-            <Input
-              type="url"
-              placeholder="https://example.com/video.mp4 or YouTube URL"
-              value={topVideoUrl}
-              onChange={(e) => setTopVideoUrl(e.target.value)}
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500"
-              disabled={isProcessing}
-            />
+            <div className="relative">
+              <Input
+                type="url"
+                placeholder="https://example.com/video.mp4 or YouTube URL"
+                value={topVideoUrl}
+                onChange={(e) => setTopVideoUrl(e.target.value)}
+                className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 pr-10"
+                disabled={isProcessing}
+              />
+              {isYouTubeUrl(topVideoUrl) && (
+                <Youtube className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-red-500" />
+              )}
+            </div>
             <p className="text-xs text-gray-500 mt-1">Audio will be taken from this video</p>
           </div>
           <div>
             <label className="block text-sm text-gray-400 mb-2">Bottom Video (Video B)</label>
-            <Input
-              type="url"
-              placeholder="https://example.com/video.mp4 or YouTube URL"
-              value={bottomVideoUrl}
-              onChange={(e) => setBottomVideoUrl(e.target.value)}
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500"
-              disabled={isProcessing}
-            />
+            <div className="relative">
+              <Input
+                type="url"
+                placeholder="https://example.com/video.mp4 or YouTube URL"
+                value={bottomVideoUrl}
+                onChange={(e) => setBottomVideoUrl(e.target.value)}
+                className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 pr-10"
+                disabled={isProcessing}
+              />
+              {isYouTubeUrl(bottomVideoUrl) && (
+                <Youtube className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-red-500" />
+              )}
+            </div>
           </div>
         </div>
+        
+        {/* YouTube Support Info */}
+        {(isYouTubeUrl(topVideoUrl) || isYouTubeUrl(bottomVideoUrl)) && (
+          <div className="mt-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20">
+            <p className="text-red-300 text-sm flex items-center gap-2">
+              <Youtube className="w-4 h-4" />
+              <span>YouTube videos will be downloaded automatically (max 20 min each)</span>
+            </p>
+          </div>
+        )}
         
         {/* Sample Videos Hint */}
         <div className="mt-4 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
@@ -270,7 +319,6 @@ const SplitScreenTool = () => {
               src={result.videoUrl} 
               controls 
               className="w-full h-full object-contain"
-              poster=""
             />
           </div>
           
@@ -278,17 +326,15 @@ const SplitScreenTool = () => {
             <a 
               href={result.videoUrl} 
               download="split_screen_video.mp4"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-green-500 hover:bg-green-600 text-white font-medium rounded-xl transition-colors"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-green-500 hover:bg-green-600 text-white font-medium transition-colors"
             >
               <Download className="w-5 h-5" />
               Download Video
             </a>
             <Button
-              onClick={handleReset}
               variant="outline"
-              className="border-white/10 text-gray-300 hover:bg-white/10"
+              onClick={handleReset}
+              className="border-white/10 text-white hover:bg-white/5"
             >
               Create Another
             </Button>
@@ -300,22 +346,25 @@ const SplitScreenTool = () => {
       {!result && !isProcessing && (
         <div className="flex flex-col items-center gap-4">
           {!isLayoutAvailable && (
-            <div className="flex items-center gap-2 text-yellow-400 text-sm">
-              <AlertCircle className="w-4 h-4" />
+            <div className="flex items-center gap-2 text-yellow-400 text-sm mb-2">
               <span>Selected layout is coming soon. Only Top / Bottom is available now.</span>
             </div>
           )}
-          <Button 
+          <Button
             onClick={handleCreate}
             disabled={!canCreate}
-            className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white font-semibold px-12 py-6 text-lg rounded-xl flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className={`px-12 py-6 text-lg rounded-xl font-semibold flex items-center gap-2 ${
+              canCreate 
+                ? 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white hover:opacity-90' 
+                : 'bg-gray-700 text-gray-400 cursor-not-allowed'
+            }`}
           >
-            <Sparkles className="w-5 h-5" />
+            <SplitSquareVertical className="w-5 h-5" />
             Create Split Screen
           </Button>
-          {!topVideoUrl || !bottomVideoUrl ? (
-            <p className="text-gray-500 text-sm">Enter both video URLs to continue</p>
-          ) : null}
+          {(isYouTubeUrl(topVideoUrl) || isYouTubeUrl(bottomVideoUrl)) && (
+            <p className="text-gray-500 text-sm">YouTube videos will be downloaded first</p>
+          )}
         </div>
       )}
     </div>
