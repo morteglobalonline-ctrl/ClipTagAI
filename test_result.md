@@ -337,17 +337,20 @@ frontend:
         agent: "main"
         comment: "REAL IMPLEMENTATION. Top/Bottom layout works with ffmpeg backend. Left/Right and PIP show 'Coming Soon' badges. Job polling works."
 
-  - task: "Auto Clip Tool - Coming Soon"
+  - task: "Auto Clip Tool - REAL IMPLEMENTATION"
     implemented: true
     working: true
     file: "/app/frontend/src/components/dashboard/tools/AutoClipTool.jsx"
     stuck_count: 0
-    priority: "medium"
+    priority: "high"
     needs_retesting: true
     status_history:
       - working: true
         agent: "main"
         comment: "Shows 'Coming Soon' banner. All inputs disabled. No fake outputs."
+      - working: true
+        agent: "main"
+        comment: "REAL IMPLEMENTATION v1. Supports direct video URL and file upload. Extracts clips using ffmpeg. AI Enhancement marked 'Coming Soon'. Job polling and download links working."
 
   - task: "Transcription Tool - Coming Soon"
     implemented: true
