@@ -375,13 +375,22 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
   let attempts = 0;
   let stopped = false;
   let timeoutId = null;
+  let isPolling = false; // Mutex to prevent concurrent polls
   
   const poll = async () => {
-    if (stopped) return;
+    // Prevent concurrent polling
+    if (stopped || isPolling) return;
+    isPolling = true;
     
     try {
       // Step 1: Poll /jobs/{id}/status for lightweight status check
       const status = await jobsAPI.getStatus(jobId);
+      
+      // Check if stopped during request
+      if (stopped) {
+        isPolling = false;
+        return;
+      }
       
       // Check if completed - need to fetch full job details
       if (status.status === 'completed') {
@@ -397,6 +406,7 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
           error: null,
           completed_at: fullJob.completed_at,
         });
+        isPolling = false;
         return;
       }
       
@@ -410,6 +420,7 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
           error: status.error_message || status.error || 'Job failed',
           completed_at: status.completed_at,
         });
+        isPolling = false;
         return;
       }
       
@@ -418,6 +429,50 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
         status: status.status,
         progress: status.progress || 0,
         output_data: null,
+        error: null,
+      });
+      
+      // Continue polling
+      attempts++;
+      isPolling = false;
+      
+      if (attempts < maxAttempts && !stopped) {
+        timeoutId = setTimeout(poll, intervalMs);
+      } else if (!stopped) {
+        stopped = true;
+        onUpdate({
+          status: 'failed',
+          progress: 0,
+          output_data: null,
+          error: 'Job polling timed out',
+        });
+      }
+    } catch (err) {
+      // On error, report and stop
+      isPolling = false;
+      if (!stopped) {
+        stopped = true;
+        onUpdate({
+          status: 'failed',
+          progress: 0,
+          output_data: null,
+          error: err.message || 'Failed to fetch job status',
+        });
+      }
+    }
+  };
+  
+  // Start polling immediately
+  poll();
+  
+  // Return cleanup function
+  return () => {
+    stopped = true;
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+  };
+};
         error: null,
       });
       
