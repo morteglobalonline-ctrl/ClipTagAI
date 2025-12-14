@@ -83,10 +83,8 @@ class VoiceoverResponse(BaseModel):
 # Transcription Tool
 class TranscriptionRequest(BaseModel):
     """Transcription request"""
-    video_url: Optional[str] = None
-    video_id: Optional[str] = None
-    language: str = 'en'
-    include_timestamps: bool = True
+    video_url: str = Field(..., description="URL of video/audio to transcribe")
+    language: Optional[str] = Field(default=None, description="Language code (auto-detect if not provided)")
     
 class TranscriptionResponse(BaseModel):
     """Transcription response"""
