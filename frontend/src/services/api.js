@@ -1,13 +1,15 @@
 /**
  * ClipTagAI API Service
- * HARD RESET v3.0 - BULLETPROOF RESPONSE HANDLING
+ * XHR-ONLY IMPLEMENTATION - No Fetch API
  * 
- * IRON RULES:
- * 1. fetch() is called EXACTLY ONCE per request
- * 2. response.text() is called EXACTLY ONCE per response  
- * 3. response.json() is NEVER called ANYWHERE
- * 4. All JSON parsing goes through JSON.parse(textString)
- * 5. Error handling uses the SAME text string, never re-reads
+ * REASON: Emergent platform monitoring scripts consume Fetch response bodies
+ * before our code can read them. XHR is not intercepted.
+ * 
+ * RULES:
+ * 1. NO fetch() anywhere
+ * 2. NO response.text() / response.json() / response.clone()
+ * 3. ALL requests go through xhrRequest()
+ * 4. Parse via JSON.parse(xhr.responseText)
  */
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || '';
@@ -56,120 +58,124 @@ export const setUser = (user) => {
 
 /**
  * ============================================================
- * CORE REQUEST HELPER - THE ONLY WAY TO MAKE API CALLS
+ * CORE XHR REQUEST HELPER - THE ONLY WAY TO MAKE API CALLS
  * ============================================================
  * 
- * THIS FUNCTION GUARANTEES:
- * - fetch() called once
- * - response body read once via text()
- * - JSON parsed from string, not from response
- * - Errors use the same string, no re-read
+ * Uses XMLHttpRequest instead of Fetch to avoid Emergent
+ * platform's response body interception.
+ * 
+ * @param {string} method - HTTP method (GET, POST, PATCH, DELETE)
+ * @param {string} endpoint - API endpoint (e.g., '/auth/login')
+ * @param {object} options - { headers, body }
+ * @returns {Promise<any>} - Parsed JSON response
  */
-const request = async (endpoint, options = {}) => {
-  const token = getToken();
-  const isFormData = options.body instanceof FormData;
-  const method = options.method || 'GET';
-  
-  // Build headers - simple object, no spreading of unknown properties
-  const headers = {};
-  
-  if (!isFormData) {
-    headers['Content-Type'] = 'application/json';
-  }
-  
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-  
-  // Merge custom headers if provided
-  if (options.headers) {
-    Object.assign(headers, options.headers);
-  }
-  
-  // Build fetch options explicitly
-  const fetchOptions = {
-    method,
-    headers,
-  };
-  
-  // Add body for non-GET requests
-  if (options.body !== undefined && method !== 'GET') {
-    fetchOptions.body = options.body;
-  }
-  
-  console.log(`[API] ${method} ${endpoint}`);
-  
-  // ============================================================
-  // STEP 1: FETCH - Called exactly once
-  // ============================================================
-  let response;
-  try {
-    response = await fetch(`${API_URL}${endpoint}`, fetchOptions);
-  } catch (networkError) {
-    console.error(`[API] Network error: ${networkError.message}`);
-    const error = new Error(`Network error: ${networkError.message}`);
-    error.status = 0;
-    throw error;
-  }
-  
-  // ============================================================
-  // STEP 2: CLONE RESPONSE IMMEDIATELY
-  // This protects us from any external scripts (like monitoring)
-  // that might read the original response body
-  // ============================================================
-  const responseClone = response.clone();
-  const statusCode = response.status;
-  
-  console.log(`[API] ${method} ${endpoint} -> ${statusCode}`);
-  
-  // Handle 401 - clear auth
-  if (statusCode === 401) {
-    clearAuth();
-  }
-  
-  // ============================================================
-  // STEP 3: READ BODY - From the clone, not the original
-  // ============================================================
-  let bodyText;
-  try {
-    bodyText = await responseClone.text();
-  } catch (readError) {
-    console.error(`[API] Body read error: ${readError.message}`);
-    const error = new Error(`Failed to read response: ${readError.message}`);
-    error.status = statusCode;
-    throw error;
-  }
-  
-  // Log truncated body for debugging
-  console.log(`[API] Body (truncated): ${bodyText.substring(0, 150)}`);
-  
-  // ============================================================
-  // STEP 4: PARSE JSON - From stored string, not from response
-  // ============================================================
-  let data;
-  try {
-    data = JSON.parse(bodyText);
-  } catch (parseError) {
-    console.error(`[API] JSON parse error: ${parseError.message}`);
-    const error = new Error(`Invalid JSON response: ${bodyText.substring(0, 200)}`);
-    error.status = response.status;
-    error.rawBody = bodyText;
-    throw error;
-  }
-  
-  // ============================================================
-  // STEP 5: HANDLE ERRORS - Uses parsed data, no re-reading
-  // ============================================================
-  if (!response.ok) {
-    const errorMsg = data.detail || data.message || `Request failed with status ${response.status}`;
-    console.error(`[API] Error response: ${errorMsg}`);
-    const error = new Error(errorMsg);
-    error.status = response.status;
-    error.data = data;
-    throw error;
-  }
-  
-  return data;
+const xhrRequest = (method, endpoint, options = {}) => {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const url = `${API_URL}${endpoint}`;
+    const token = getToken();
+    const isFormData = options.body instanceof FormData;
+    
+    console.log(`[XHR] ${method} ${endpoint}`);
+    
+    xhr.open(method, url, true);
+    
+    // Set headers
+    // IMPORTANT: Do NOT set Content-Type for FormData - browser handles it
+    if (!isFormData) {
+      xhr.setRequestHeader('Content-Type', 'application/json');
+    }
+    
+    // Add auth token if present
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+    
+    // Add custom headers
+    if (options.headers) {
+      Object.entries(options.headers).forEach(([key, value]) => {
+        xhr.setRequestHeader(key, value);
+      });
+    }
+    
+    // Handle response
+    xhr.onreadystatechange = function() {
+      if (xhr.readyState !== 4) return;
+      
+      const status = xhr.status;
+      const responseText = xhr.responseText;
+      
+      console.log(`[XHR] ${method} ${endpoint} -> ${status}`);
+      console.log(`[XHR] Response (truncated): ${responseText.substring(0, 150)}`);
+      
+      // Handle 401 - clear auth
+      if (status === 401) {
+        clearAuth();
+      }
+      
+      // Handle network errors (status 0)
+      if (status === 0) {
+        reject(new Error('Network error - request failed'));
+        return;
+      }
+      
+      // Parse JSON response
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch (parseError) {
+        console.error(`[XHR] JSON parse error:`, parseError.message);
+        const error = new Error(`Invalid JSON response: ${responseText.substring(0, 200)}`);
+        error.status = status;
+        error.rawResponse = responseText;
+        reject(error);
+        return;
+      }
+      
+      // Handle non-OK responses
+      if (status < 200 || status >= 300) {
+        const errorMsg = data.detail || data.message || `Request failed with status ${status}`;
+        console.error(`[XHR] Error response: ${errorMsg}`);
+        const error = new Error(errorMsg);
+        error.status = status;
+        error.data = data;
+        reject(error);
+        return;
+      }
+      
+      resolve(data);
+    };
+    
+    // Handle XHR errors
+    xhr.onerror = function() {
+      console.error(`[XHR] Request error for ${endpoint}`);
+      reject(new Error('Network request failed'));
+    };
+    
+    xhr.ontimeout = function() {
+      console.error(`[XHR] Request timeout for ${endpoint}`);
+      reject(new Error('Request timed out'));
+    };
+    
+    // Set timeout (60 seconds)
+    xhr.timeout = 60000;
+    
+    // Send request
+    if (options.body) {
+      if (isFormData) {
+        // FormData - send as-is, browser sets correct Content-Type with boundary
+        xhr.send(options.body);
+      } else if (typeof options.body === 'string') {
+        // Already stringified JSON
+        xhr.send(options.body);
+      } else {
+        // Object - stringify it
+        xhr.send(JSON.stringify(options.body));
+      }
+    } else {
+      xhr.send();
+    }
+  });
 };
 
 /**
@@ -177,8 +183,7 @@ const request = async (endpoint, options = {}) => {
  */
 export const authAPI = {
   register: async (email, password, name) => {
-    const data = await request('/auth/register', {
-      method: 'POST',
+    const data = await xhrRequest('POST', '/auth/register', {
       body: JSON.stringify({ email, password, name }),
     });
     setToken(data.token.access_token);
@@ -187,8 +192,7 @@ export const authAPI = {
   },
   
   login: async (email, password) => {
-    const data = await request('/auth/login', {
-      method: 'POST',
+    const data = await xhrRequest('POST', '/auth/login', {
       body: JSON.stringify({ email, password }),
     });
     setToken(data.token.access_token);
@@ -197,11 +201,11 @@ export const authAPI = {
   },
   
   getMe: async () => {
-    return request('/auth/me');
+    return xhrRequest('GET', '/auth/me');
   },
   
   getCredits: async () => {
-    return request('/auth/credits');
+    return xhrRequest('GET', '/auth/credits');
   },
   
   logout: () => {
@@ -214,31 +218,27 @@ export const authAPI = {
  */
 export const projectsAPI = {
   create: async (name, type, settings = {}) => {
-    return request('/projects', {
-      method: 'POST',
+    return xhrRequest('POST', '/projects', {
       body: JSON.stringify({ name, type, settings }),
     });
   },
   
   list: async (page = 1, perPage = 20) => {
-    return request(`/projects?page=${page}&per_page=${perPage}`);
+    return xhrRequest('GET', `/projects?page=${page}&per_page=${perPage}`);
   },
   
   get: async (projectId) => {
-    return request(`/projects/${projectId}`);
+    return xhrRequest('GET', `/projects/${projectId}`);
   },
   
   update: async (projectId, updates) => {
-    return request(`/projects/${projectId}`, {
-      method: 'PATCH',
+    return xhrRequest('PATCH', `/projects/${projectId}`, {
       body: JSON.stringify(updates),
     });
   },
   
   delete: async (projectId) => {
-    return request(`/projects/${projectId}`, {
-      method: 'DELETE',
-    });
+    return xhrRequest('DELETE', `/projects/${projectId}`);
   },
 };
 
@@ -253,26 +253,25 @@ export const videosAPI = {
       formData.append('project_id', projectId);
     }
     
-    return request('/videos/upload', {
-      method: 'POST',
+    // FormData upload - DO NOT set Content-Type header
+    return xhrRequest('POST', '/videos/upload', {
       body: formData,
     });
   },
   
   fromUrl: async (url, projectId = null) => {
-    return request('/videos/from-url', {
-      method: 'POST',
+    return xhrRequest('POST', '/videos/from-url', {
       body: JSON.stringify({ url, project_id: projectId }),
     });
   },
   
   list: async (projectId = null) => {
     const params = projectId ? `?project_id=${projectId}` : '';
-    return request(`/videos${params}`);
+    return xhrRequest('GET', `/videos${params}`);
   },
   
   get: async (videoId) => {
-    return request(`/videos/${videoId}`);
+    return xhrRequest('GET', `/videos/${videoId}`);
   },
 };
 
@@ -281,8 +280,7 @@ export const videosAPI = {
  */
 export const toolsAPI = {
   splitScreen: async ({ layout, topVideoUrl, bottomVideoUrl }) => {
-    return request('/tools/split-screen', {
-      method: 'POST',
+    return xhrRequest('POST', '/tools/split-screen', {
       body: JSON.stringify({
         layout,
         top_video_url: topVideoUrl,
@@ -292,15 +290,13 @@ export const toolsAPI = {
   },
   
   voiceover: async ({ text, language, gender }) => {
-    return request('/tools/voiceover', {
-      method: 'POST',
+    return xhrRequest('POST', '/tools/voiceover', {
       body: JSON.stringify({ text, language, gender }),
     });
   },
   
   autoClip: async ({ videoUrl, numClips, clipDurationMin, clipDurationMax }) => {
-    return request('/tools/auto-clip', {
-      method: 'POST',
+    return xhrRequest('POST', '/tools/auto-clip', {
       body: JSON.stringify({
         video_url: videoUrl,
         num_clips: numClips,
@@ -311,8 +307,7 @@ export const toolsAPI = {
   },
   
   transcription: async ({ videoUrl, language }) => {
-    return request('/tools/transcription', {
-      method: 'POST',
+    return xhrRequest('POST', '/tools/transcription', {
       body: JSON.stringify({
         video_url: videoUrl,
         language,
@@ -326,22 +321,20 @@ export const toolsAPI = {
  */
 export const jobsAPI = {
   getStatus: async (jobId) => {
-    return request(`/jobs/${jobId}/status`);
+    return xhrRequest('GET', `/jobs/${jobId}/status`);
   },
   
   get: async (jobId) => {
-    return request(`/jobs/${jobId}`);
+    return xhrRequest('GET', `/jobs/${jobId}`);
   },
   
   list: async (projectId = null) => {
     const params = projectId ? `?project_id=${projectId}` : '';
-    return request(`/jobs${params}`);
+    return xhrRequest('GET', `/jobs${params}`);
   },
   
   cancel: async (jobId) => {
-    return request(`/jobs/${jobId}/cancel`, {
-      method: 'POST',
-    });
+    return xhrRequest('POST', `/jobs/${jobId}/cancel`);
   },
 };
 
@@ -350,15 +343,13 @@ export const jobsAPI = {
  */
 export const ingestAPI = {
   youtube: async (url) => {
-    return request('/ingest/youtube', {
-      method: 'POST',
+    return xhrRequest('POST', '/ingest/youtube', {
       body: JSON.stringify({ url }),
     });
   },
   
   youtubeInfo: async (url) => {
-    return request('/ingest/youtube/info', {
-      method: 'POST',
+    return xhrRequest('POST', '/ingest/youtube/info', {
       body: JSON.stringify({ url }),
     });
   },
@@ -366,14 +357,20 @@ export const ingestAPI = {
 
 /**
  * ============================================================
- * BULLETPROOF JOB POLLING UTILITY
+ * JOB POLLING UTILITY - XHR Based
  * ============================================================
  * 
- * GUARANTEES:
- * - Only ONE poll request can be in-flight at a time
- * - Each poll creates a FRESH request (no shared response objects)
- * - Cleanup stops all future polls
- * - No race conditions possible
+ * Polls job status using XHR requests.
+ * 
+ * Flow:
+ * 1. Poll /jobs/{id}/status for lightweight status check
+ * 2. When status === 'completed', fetch /jobs/{id} for full data
+ * 3. Call onUpdate callback with job state
+ * 
+ * @param {string} jobId - The job ID to poll
+ * @param {function} onUpdate - Callback: (job) => void
+ * @param {object} options - { intervalMs, maxAttempts }
+ * @returns {function} - Cleanup function to stop polling
  */
 export const pollJob = (jobId, onUpdate, options = {}) => {
   const {
@@ -389,32 +386,30 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
   console.log(`[POLL] Starting poll for job ${jobId}`);
   
   const executePoll = async () => {
-    // Guard 1: Already stopped
+    // Guard: Already stopped
     if (stopped) {
-      console.log(`[POLL] ${jobId} - stopped, skipping`);
+      console.log(`[POLL] ${jobId} - stopped, exiting`);
       return;
     }
     
-    // Guard 2: Request already in flight - wait for next cycle
+    // Guard: Request in flight - schedule next poll
     if (requestInFlight) {
-      console.log(`[POLL] ${jobId} - request in flight, scheduling next`);
+      console.log(`[POLL] ${jobId} - request in flight, waiting`);
       if (!stopped) {
         timeoutId = setTimeout(executePoll, intervalMs);
       }
       return;
     }
     
-    // Mark request as in-flight
     requestInFlight = true;
     attempts++;
     
     console.log(`[POLL] ${jobId} - attempt ${attempts}/${maxAttempts}`);
     
     try {
-      // Get status (this creates a fresh fetch/response)
+      // Get status via XHR
       const statusData = await jobsAPI.getStatus(jobId);
       
-      // Check if stopped during request
       if (stopped) {
         requestInFlight = false;
         return;
@@ -428,7 +423,6 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
         stopped = true;
         requestInFlight = false;
         
-        // Fresh request for full job data
         const fullJob = await jobsAPI.get(jobId);
         
         onUpdate({
@@ -454,7 +448,7 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
         return;
       }
       
-      // STILL RUNNING: Update progress and schedule next poll
+      // STILL RUNNING: Update progress
       onUpdate({
         status: status,
         progress: statusData.progress || 0,
@@ -464,7 +458,7 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
       
       requestInFlight = false;
       
-      // Schedule next poll if not maxed out
+      // Schedule next poll
       if (attempts < maxAttempts && !stopped) {
         timeoutId = setTimeout(executePoll, intervalMs);
       } else if (!stopped) {
