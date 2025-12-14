@@ -7,10 +7,11 @@ class AutoClipRequest(BaseModel):
     """Auto clip request"""
     video_url: Optional[str] = None
     video_id: Optional[str] = None
-    target_duration: int = Field(default=30, ge=15, le=60)  # seconds
-    num_clips: int = Field(default=5, ge=1, le=20)
-    ai_enhancement: bool = True
-    add_captions: bool = True
+    clip_duration_min: int = Field(default=10, ge=5, le=60)  # min clip length
+    clip_duration_max: int = Field(default=30, ge=10, le=90)  # max clip length
+    num_clips: int = Field(default=5, ge=1, le=15)
+    ai_enhancement: bool = False  # Coming soon
+    add_captions: bool = False  # Coming soon
     
 class AutoClipResponse(BaseModel):
     """Auto clip response"""
