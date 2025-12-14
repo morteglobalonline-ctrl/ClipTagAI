@@ -9,6 +9,7 @@ class VideoUploadResponse(BaseModel):
     filename: str
     original_filename: str
     file_url: str
+    url: str  # Alias for file_url for frontend compatibility
     file_size: int
     format: str
     mime_type: str
