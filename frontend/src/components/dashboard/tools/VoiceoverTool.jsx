@@ -1,17 +1,16 @@
 /**
- * AI Voiceover Tool - REAL IMPLEMENTATION (v1)
- * Uses edge-tts for real text-to-speech synthesis
- * Supports: English, Turkish (and more)
+ * AI Voiceover Tool - STABLE VERSION
+ * Uses unified job polling from api.js
  */
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
-  Mic, Clock, AlertCircle, Download, CheckCircle, 
+  Mic, AlertCircle, Download, CheckCircle, 
   Loader2, Volume2, Play, Pause
 } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Textarea } from '../../ui/textarea';
 import { Progress } from '../../ui/progress';
-import api from '../../../services/api';
+import api, { pollJob, getOutputUrl, toolsAPI } from '../../../services/api';
 
 const LANGUAGES = [
   { code: 'en', name: 'English (US)', flag: '🇺🇸' },
@@ -38,62 +37,20 @@ const VoiceoverTool = () => {
   const [isPlaying, setIsPlaying] = useState(false);
   
   const audioRef = useRef(null);
-  const pollIntervalRef = useRef(null);
+  const stopPollingRef = useRef(null);
 
   const charCount = text.length;
   const isOverLimit = charCount > MAX_CHARS;
   const canGenerate = text.trim().length > 0 && !isOverLimit && !isProcessing;
 
-  const pollJobStatus = async (jobId) => {
-    try {
-      const response = await api.get(`/jobs/${jobId}/status`);
-      const { status, progress: jobProgress, error_message } = response.data;
-      
-      setProgress(jobProgress || 0);
-      
-      if (status === 'running' || status === 'queued') {
-        if (jobProgress < 30) {
-          setStatusMessage('Preparing text-to-speech...');
-        } else if (jobProgress < 80) {
-          setStatusMessage('Generating audio...');
-        } else {
-          setStatusMessage('Finalizing...');
-        }
-      } else if (status === 'completed') {
-        clearInterval(pollIntervalRef.current);
-        setStatusMessage('Voiceover generated!');
-        
-        // Fetch full job details to get output_data
-        try {
-          const fullJobResponse = await api.get(`/jobs/${jobId}`);
-          const output_data = fullJobResponse.data.output_data;
-          
-          if (output_data) {
-            const baseUrl = process.env.REACT_APP_BACKEND_URL || '';
-            setResult({
-              audioUrl: `${baseUrl}${output_data.audio_url || output_data.audio_download_url}`,
-              voiceUsed: output_data.voice_used,
-              language: output_data.language,
-              languageName: output_data.language_name,
-              durationSec: output_data.duration_sec,
-              wordCount: output_data.word_count,
-            });
-          }
-        } catch (detailsError) {
-          console.error('Error fetching job details:', detailsError);
-        }
-        
-        setIsProcessing(false);
-      } else if (status === 'failed') {
-        clearInterval(pollIntervalRef.current);
-        setIsProcessing(false);
-        setError(error_message || 'Voiceover generation failed');
-        setStatusMessage('');
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (stopPollingRef.current) {
+        stopPollingRef.current();
       }
-    } catch (err) {
-      console.error('Polling error:', err);
-    }
-  };
+    };
+  }, []);
 
   const handleGenerate = async () => {
     if (!canGenerate) return;
@@ -105,37 +62,68 @@ const VoiceoverTool = () => {
     setStatusMessage('Starting voiceover generation...');
     
     try {
-      const response = await api.post('/tools/voiceover', {
+      // Submit the job
+      const response = await toolsAPI.voiceover({
         text: text.trim(),
         language: selectedLanguage,
         gender: 'default'
       });
       
-      const { job_id } = response.data;
+      const { job_id } = response;
+      
+      if (!job_id) {
+        throw new Error('No job_id returned from server');
+      }
+      
       setStatusMessage('Processing...');
       
-      // Start polling
-      pollIntervalRef.current = setInterval(() => pollJobStatus(job_id), 1500);
+      // Use unified job polling
+      stopPollingRef.current = pollJob(job_id, (job) => {
+        setProgress(job.progress);
+        
+        if (job.status === 'queued' || job.status === 'running') {
+          if (job.progress < 30) {
+            setStatusMessage('Preparing text-to-speech...');
+          } else if (job.progress < 80) {
+            setStatusMessage('Generating audio...');
+          } else {
+            setStatusMessage('Finalizing...');
+          }
+        } else if (job.status === 'completed') {
+          setStatusMessage('Voiceover generated!');
+          setIsProcessing(false);
+          
+          if (job.output_data) {
+            setResult({
+              audioUrl: getOutputUrl(job.output_data.audio_url || job.output_data.audio_download_url),
+              voiceUsed: job.output_data.voice_used,
+              language: job.output_data.language,
+              languageName: job.output_data.language_name,
+              durationSec: job.output_data.duration_sec,
+              wordCount: job.output_data.word_count,
+            });
+          }
+        } else if (job.status === 'failed') {
+          setIsProcessing(false);
+          setError(job.error || 'Voiceover generation failed');
+          setStatusMessage('');
+        }
+      });
       
     } catch (err) {
-      const errorMsg = err.response?.data?.detail || err.message;
+      setIsProcessing(false);
+      setStatusMessage('');
+      
+      const errorMsg = err.message || 'Failed to start voiceover generation';
       if (errorMsg.includes('too long') || errorMsg.includes('2000')) {
         setError('Text is too long. Maximum is 2000 characters.');
       } else {
-        setError('Failed to start voiceover generation: ' + errorMsg);
+        setError(errorMsg);
       }
-      setIsProcessing(false);
-      setStatusMessage('');
     }
   };
 
-  const handleDownload = () => {
-    if (result?.audioUrl) {
-      window.open(result.audioUrl, '_blank');
-    }
-  };
-
-  const togglePlayback = () => {
+  const handlePlayPause = () => {
     if (audioRef.current) {
       if (isPlaying) {
         audioRef.current.pause();
@@ -146,16 +134,15 @@ const VoiceoverTool = () => {
     }
   };
 
-  const handleAudioEnded = () => {
-    setIsPlaying(false);
-  };
-
-  const resetForm = () => {
+  const handleReset = () => {
+    if (stopPollingRef.current) {
+      stopPollingRef.current();
+    }
+    setText('');
     setResult(null);
+    setError('');
     setProgress(0);
     setStatusMessage('');
-    setError('');
-    setText('');
     setIsPlaying(false);
   };
 
@@ -167,92 +154,95 @@ const VoiceoverTool = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
+    <div className="space-y-6">
       {/* Header */}
-      <div>
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 to-purple-500 flex items-center justify-center">
-            <Mic className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-white">AI Voiceover</h1>
-            <p className="text-gray-400 text-sm">Generate natural AI voiceovers</p>
-          </div>
+      <div className="flex items-center gap-3">
+        <div className="p-2 bg-purple-500/20 rounded-lg">
+          <Mic className="w-6 h-6 text-purple-400" />
+        </div>
+        <div>
+          <h2 className="text-xl font-semibold text-white">AI Voiceover</h2>
+          <p className="text-gray-400 text-sm">Generate natural voice from text</p>
         </div>
       </div>
 
-      {/* Success State - Show result */}
-      {result && (
-        <div className="p-6 rounded-2xl bg-green-500/10 border border-green-500/30">
-          <div className="flex items-center gap-3 mb-4">
-            <CheckCircle className="w-6 h-6 text-green-400" />
-            <h2 className="text-lg font-semibold text-white">Voiceover Generated!</h2>
+      {/* Error Display */}
+      {error && (
+        <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-red-400 font-medium">Error</p>
+            <p className="text-red-300 text-sm">{error}</p>
           </div>
-          
-          {/* Stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-            <div className="p-3 rounded-lg bg-white/5">
-              <p className="text-gray-400 text-xs">Duration</p>
-              <p className="text-white font-semibold">{formatDuration(result.durationSec)}</p>
-            </div>
-            <div className="p-3 rounded-lg bg-white/5">
-              <p className="text-gray-400 text-xs">Words</p>
-              <p className="text-white font-semibold">{result.wordCount}</p>
-            </div>
-            <div className="p-3 rounded-lg bg-white/5">
-              <p className="text-gray-400 text-xs">Language</p>
-              <p className="text-white font-semibold">{result.languageName}</p>
-            </div>
-            <div className="p-3 rounded-lg bg-white/5">
-              <p className="text-gray-400 text-xs">Voice</p>
-              <p className="text-white font-semibold text-xs truncate">{result.voiceUsed}</p>
-            </div>
+        </div>
+      )}
+
+      {/* Result Display */}
+      {result && (
+        <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-6 space-y-4">
+          <div className="flex items-center gap-2 text-green-400">
+            <CheckCircle className="w-5 h-5" />
+            <span className="font-medium">Voiceover Generated!</span>
           </div>
           
           {/* Audio Player */}
-          <div className="p-4 rounded-xl bg-white/5 mb-4">
-            <div className="flex items-center gap-4">
-              <button
-                onClick={togglePlayback}
-                className="w-12 h-12 rounded-full bg-violet-500 hover:bg-violet-600 flex items-center justify-center transition-colors"
-              >
-                {isPlaying ? (
-                  <Pause className="w-5 h-5 text-white" />
-                ) : (
-                  <Play className="w-5 h-5 text-white ml-0.5" />
-                )}
-              </button>
-              <div className="flex-1">
-                <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-                  <div className="h-full bg-violet-500 rounded-full w-0" />
-                </div>
-                <p className="text-gray-400 text-xs mt-1">
-                  {formatDuration(result.durationSec)}
-                </p>
-              </div>
-              <Volume2 className="w-5 h-5 text-gray-400" />
-            </div>
+          <div className="bg-gray-800/50 rounded-lg p-4 space-y-4">
             <audio
               ref={audioRef}
               src={result.audioUrl}
-              onEnded={handleAudioEnded}
-              className="hidden"
+              onEnded={() => setIsPlaying(false)}
+              onError={() => setError('Failed to load audio')}
             />
+            
+            <div className="flex items-center gap-4">
+              <Button
+                onClick={handlePlayPause}
+                size="icon"
+                className="bg-purple-600 hover:bg-purple-700"
+              >
+                {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+              </Button>
+              
+              <div className="flex-1">
+                <div className="flex items-center gap-2 text-sm text-gray-400">
+                  <Volume2 className="w-4 h-4" />
+                  <span>Duration: {formatDuration(result.durationSec)}</span>
+                </div>
+              </div>
+            </div>
+            
+            {/* Info */}
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <span className="text-gray-500">Words:</span>
+                <span className="text-gray-300 ml-2">{result.wordCount}</span>
+              </div>
+              <div>
+                <span className="text-gray-500">Language:</span>
+                <span className="text-gray-300 ml-2">{result.languageName || result.language}</span>
+              </div>
+              <div className="col-span-2">
+                <span className="text-gray-500">Voice:</span>
+                <span className="text-gray-300 ml-2">{result.voiceUsed}</span>
+              </div>
+            </div>
           </div>
           
           {/* Actions */}
-          <div className="flex flex-wrap gap-3">
+          <div className="flex gap-3">
             <Button
-              onClick={handleDownload}
-              className="bg-violet-500 hover:bg-violet-600 text-white"
+              asChild
+              className="bg-purple-600 hover:bg-purple-700"
             >
-              <Download className="w-4 h-4 mr-2" />
-              Download MP3
+              <a href={result.audioUrl} download>
+                <Download className="w-4 h-4 mr-2" />
+                Download MP3
+              </a>
             </Button>
             <Button
-              onClick={resetForm}
+              onClick={handleReset}
               variant="outline"
-              className="border-white/20 text-white hover:bg-white/10"
+              className="border-gray-600"
             >
               Create Another
             </Button>
@@ -262,116 +252,73 @@ const VoiceoverTool = () => {
 
       {/* Processing State */}
       {isProcessing && (
-        <div className="p-6 rounded-2xl bg-violet-500/10 border border-violet-500/30">
-          <div className="flex items-center gap-3 mb-4">
-            <Loader2 className="w-6 h-6 text-violet-400 animate-spin" />
-            <h2 className="text-lg font-semibold text-white">Generating Voiceover</h2>
+        <div className="bg-gray-800/50 rounded-lg p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <Loader2 className="w-5 h-5 text-purple-400 animate-spin" />
+            <span className="text-white font-medium">Generating Voiceover</span>
           </div>
-          <Progress value={progress} className="mb-3" />
+          <Progress value={progress} className="h-2" />
           <p className="text-gray-400 text-sm">{statusMessage}</p>
         </div>
       )}
 
-      {/* Error State */}
-      {error && (
-        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="text-red-400 font-medium">Error</p>
-            <p className="text-gray-400 text-sm">{error}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Input Section - Hide when processing or showing results */}
+      {/* Input Form - only show when not processing and no result */}
       {!isProcessing && !result && (
-        <>
-          {/* Text Input */}
-          <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5">
-            <h2 className="text-lg font-semibold text-white mb-4">Enter Your Text</h2>
-            <Textarea
-              placeholder="Type or paste the text you want to convert to speech..."
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              className="min-h-[200px] bg-white/5 border-white/10 text-white placeholder:text-gray-500 resize-none text-base"
-            />
-            <div className="flex justify-between mt-3">
-              <span className={`text-xs ${isOverLimit ? 'text-red-400' : 'text-gray-500'}`}>
-                {charCount} / {MAX_CHARS} characters
-              </span>
-              <span className="text-xs text-gray-500">
-                ~{Math.ceil(charCount / 150)} seconds
-              </span>
-            </div>
-            {isOverLimit && (
-              <p className="text-red-400 text-sm mt-2 flex items-center gap-1">
-                <AlertCircle className="w-4 h-4" />
-                Text exceeds maximum length. Please shorten it.
-              </p>
-            )}
-          </div>
-
+        <div className="space-y-6">
           {/* Language Selection */}
-          <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5">
-            <h2 className="text-lg font-semibold text-white mb-4">Choose Language</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">
+              Language
+            </label>
+            <div className="grid grid-cols-5 gap-2">
               {LANGUAGES.map((lang) => (
                 <button
                   key={lang.code}
                   onClick={() => setSelectedLanguage(lang.code)}
-                  className={`p-4 rounded-xl border transition-all text-left ${
+                  className={`p-3 rounded-lg border text-center transition-colors ${
                     selectedLanguage === lang.code
-                      ? 'border-violet-500 bg-violet-500/10'
-                      : 'border-white/10 hover:border-white/20'
+                      ? 'border-purple-500 bg-purple-500/20 text-white'
+                      : 'border-gray-700 hover:border-gray-600 text-gray-400 hover:text-gray-300'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">{lang.flag}</span>
-                    <div>
-                      <p className="text-white font-medium text-sm">{lang.name}</p>
-                      <p className="text-gray-500 text-xs uppercase">{lang.code}</p>
-                    </div>
-                  </div>
+                  <div className="text-xl mb-1">{lang.flag}</div>
+                  <div className="text-xs truncate">{lang.name.split(' ')[0]}</div>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Generate Button */}
-          <div className="flex flex-col items-center gap-4">
-            <Button
-              onClick={handleGenerate}
-              disabled={!canGenerate}
-              className={`px-12 py-6 text-lg rounded-xl font-semibold flex items-center gap-2 ${
-                canGenerate
-                  ? 'bg-gradient-to-r from-violet-500 to-purple-500 text-white hover:opacity-90'
-                  : 'bg-gray-700 text-gray-400 cursor-not-allowed'
-              }`}
-            >
-              <Mic className="w-5 h-5" />
-              Generate Voiceover
-            </Button>
-            <p className="text-gray-500 text-sm">
-              AI-powered text-to-speech in seconds
-            </p>
-          </div>
-
-          {/* Info Card */}
-          <div className="p-4 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-start gap-3">
-            <Clock className="w-5 h-5 text-violet-400 flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="text-white font-medium">How it works</p>
-              <p className="text-gray-400 text-sm">
-                Enter your text and select a language. Our AI will generate natural-sounding 
-                speech that you can preview and download as an MP3 file. 
-                Perfect for videos, podcasts, and presentations.
-              </p>
-              <p className="text-yellow-400/80 text-xs mt-2">
-                Note: Maximum 2000 characters per request.
-              </p>
+          {/* Text Input */}
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">
+              Text to Convert
+            </label>
+            <Textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Enter the text you want to convert to speech..."
+              className="min-h-[200px] bg-gray-800/50 border-gray-700 text-white"
+            />
+            <div className="flex justify-between mt-2 text-sm">
+              <span className={isOverLimit ? 'text-red-400' : 'text-gray-500'}>
+                {charCount} / {MAX_CHARS} characters
+              </span>
+              {isOverLimit && (
+                <span className="text-red-400">Text is too long</span>
+              )}
             </div>
           </div>
-        </>
+
+          {/* Generate Button */}
+          <Button
+            onClick={handleGenerate}
+            disabled={!canGenerate}
+            className="w-full bg-purple-600 hover:bg-purple-700 disabled:opacity-50"
+          >
+            <Mic className="w-4 h-4 mr-2" />
+            Generate Voiceover
+          </Button>
+        </div>
       )}
     </div>
   );
