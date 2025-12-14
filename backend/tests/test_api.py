@@ -295,11 +295,15 @@ class TestCredits:
             )
             initial = response.json()["credits"]["videos_remaining"]
             
-            # Use a tool
+            # Use split-screen tool (which deducts credits)
             await client.post(
-                f"{BASE_URL}/tools/transcription",
+                f"{BASE_URL}/tools/split-screen",
                 headers={"Authorization": f"Bearer {TOKEN}"},
-                json={"video_url": "https://example.com/video.mp4"}
+                json={
+                    "layout": "top_bottom",
+                    "top_video_url": "https://www.w3schools.com/html/mov_bbb.mp4",
+                    "bottom_video_url": "https://www.w3schools.com/html/mov_bbb.mp4"
+                }
             )
             
             # Check credits decreased
