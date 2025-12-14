@@ -41,10 +41,18 @@ async def ingest_youtube(
     - Validates YouTube URL
     - Downloads video (max 20 minutes)
     - Returns local media URL for tool processing
+    
+    Note: YouTube downloads may be restricted in some environments.
     """
     success, result, error = await youtube_service.download_video(request.url)
     
     if not success:
+        # Check if it's a YouTube restriction issue
+        if '403' in error or 'Forbidden' in error or 'blocked' in error.lower():
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="YouTube download is temporarily unavailable. This can happen due to platform restrictions. Please try using a direct video URL (MP4) instead."
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=error
