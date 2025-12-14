@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Upload, Link as LinkIcon, Scissors, Sparkles, Clock, ChevronRight } from 'lucide-react';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Textarea } from '../ui/textarea';
-import { Slider } from '../ui/slider';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { Textarea } from '../../ui/textarea';
+import { Slider } from '../../ui/slider';
 
 const AutoClipTool = () => {
   const [inputMethod, setInputMethod] = useState('url');
