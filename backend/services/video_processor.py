@@ -29,10 +29,11 @@ class VideoProcessingService:
         self.processing_dir = PROCESSING_DIR
         self.output_dir = OUTPUT_DIR
         self.media_dir = Path('/app/backend/media')
+        self.upload_dir = Path('/app/backend/uploads')
     
     async def download_video(self, url: str, filename: str) -> Tuple[bool, str, str]:
         """
-        Download video from URL to local storage, or copy from local media path
+        Download video from URL to local storage, or copy from local path
         Returns: (success, file_path, error_message)
         """
         file_path = self.processing_dir / filename
@@ -50,6 +51,19 @@ class VideoProcessingService:
                     return True, str(file_path), ""
                 else:
                     return False, "", f"Local media file not found: {local_file}"
+            
+            # Check if it's a local upload URL
+            if url.startswith('/uploads/'):
+                local_file = url.replace('/uploads/', '')
+                source_path = self.upload_dir / local_file
+                if source_path.exists():
+                    # Copy to processing directory
+                    import shutil
+                    shutil.copy(str(source_path), str(file_path))
+                    logger.info(f"Copied uploaded file to: {file_path}")
+                    return True, str(file_path), ""
+                else:
+                    return False, "", f"Uploaded file not found: {local_file}"
             
             logger.info(f"Downloading video from: {url}")
             
