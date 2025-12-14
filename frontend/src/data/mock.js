@@ -1,17 +1,17 @@
-// ClipTek AI Mock Data
+// ClipTag AI Mock Data
 
 export const testimonials = [
   {
     id: 1,
     name: "Tasha",
     avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop&crop=face",
-    quote: "I made my first real post in months because of ClipTek AI. Not because I was motivated — just because it finally felt doable."
+    quote: "I made my first real post in months because of ClipTag AI. Not because I was motivated — just because it finally felt doable."
   },
   {
     id: 2,
     name: "Ali",
     avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=face",
-    quote: "ClipTek AI made me feel like a real creator again. I don't just steal content anymore — I make it."
+    quote: "ClipTag AI made me feel like a real creator again. I don't just steal content anymore — I make it."
   },
   {
     id: 3,
@@ -29,7 +29,7 @@ export const testimonials = [
     id: 5,
     name: "Brandon",
     avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face",
-    quote: "ClipTek AI helped me stop quitting on myself. It removed the friction that always made me give up."
+    quote: "ClipTag AI helped me stop quitting on myself. It removed the friction that always made me give up."
   },
   {
     id: 6,
@@ -53,13 +53,13 @@ export const testimonials = [
     id: 9,
     name: "Nia",
     avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=face",
-    quote: "Before ClipTek AI, I'd open Premiere, sit there for 20 minutes, and close it. Now I open ClipTek AI and actually create something."
+    quote: "Before ClipTag AI, I'd open Premiere, sit there for 20 minutes, and close it. Now I open ClipTag AI and actually create something."
   },
   {
     id: 10,
     name: "Marina",
     avatar: "https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=100&h=100&fit=crop&crop=face",
-    quote: "I just wanted a simple way to build a little brand on the side. ClipTek AI gave me a way to do that without turning it into a second job."
+    quote: "I just wanted a simple way to build a little brand on the side. ClipTag AI gave me a way to do that without turning it into a second job."
   }
 ];
 

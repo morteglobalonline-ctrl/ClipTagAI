@@ -83,7 +83,7 @@ const Hero = () => {
                   <div className="w-20 h-20 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-4 cursor-pointer hover:bg-white/20 transition-all hover:scale-110">
                     <Play className="w-8 h-8 text-white ml-1" />
                   </div>
-                  <p className="text-gray-500 text-sm">See how creators are using ClipTek AI</p>
+                  <p className="text-gray-500 text-sm">See how creators are using ClipTag AI</p>
                 </div>
               </div>
             </div>

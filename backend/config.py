@@ -1,4 +1,4 @@
-"""ClipTek AI Backend Configuration"""
+"""ClipTag AI Backend Configuration"""
 import os
 from dotenv import load_dotenv
 from pathlib import Path
@@ -8,10 +8,10 @@ load_dotenv(ROOT_DIR / '.env')
 
 # Database
 MONGO_URL = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
-DB_NAME = os.environ.get('DB_NAME', 'cliptekai_db')
+DB_NAME = os.environ.get('DB_NAME', 'cliptagai_db')
 
 # JWT Settings
-JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'cliptekai-secret-key-change-in-production-2024')
+JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'cliptagai-secret-key-change-in-production-2024')
 JWT_ALGORITHM = 'HS256'
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
 

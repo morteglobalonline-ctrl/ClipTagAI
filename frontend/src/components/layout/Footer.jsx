@@ -13,7 +13,7 @@ const Footer = () => {
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
                 <Sparkles className="w-6 h-6 text-white" />
               </div>
-              <span className="text-xl font-bold text-white">ClipTek AI</span>
+              <span className="text-xl font-bold text-white">ClipTag AI</span>
             </Link>
             <p className="text-gray-500 text-sm max-w-md">
               The #1 AI Video Clipping Tool. Create viral faceless videos in minutes — so you can monetize without burnout.
@@ -43,7 +43,7 @@ const Footer = () => {
 
         <div className="mt-12 pt-8 border-t border-white/5 text-center">
           <p className="text-gray-600 text-sm">
-            © {new Date().getFullYear()} ClipTek AI. All rights reserved.
+            © {new Date().getFullYear()} ClipTag AI. All rights reserved.
           </p>
         </div>
       </div>

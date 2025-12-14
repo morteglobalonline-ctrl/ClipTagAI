@@ -33,7 +33,7 @@ const Pricing = () => {
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
             Start Creating with{' '}
             <span className="bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
-              ClipTek AI
+              ClipTag AI
             </span>
             {' '}Today!
           </h2>
@@ -131,7 +131,7 @@ const Pricing = () => {
                       : 'bg-white/10 text-white hover:bg-white/20'
                   }`}
                 >
-                  Try ClipTek AI
+                  Try ClipTag AI
                 </Button>
               </Link>
             </div>

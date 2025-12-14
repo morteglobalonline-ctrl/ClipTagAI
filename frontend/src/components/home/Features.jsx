@@ -60,7 +60,7 @@ const Features = () => {
             {' '}Are Born
           </h2>
           <p className="text-gray-400 text-lg max-w-2xl mx-auto">
-            See how creators are using ClipTek AI to turn simple scripts into high-performing Shorts, Reels, and TikToks — no editing experience needed.
+            See how creators are using ClipTag AI to turn simple scripts into high-performing Shorts, Reels, and TikToks — no editing experience needed.
           </p>
         </div>
 
