@@ -1,6 +1,12 @@
 /**
  * ClipTagAI API Service
- * Centralized API client for all backend communications
+ * ARCHITECTURE RESET v2 - Single Source of Truth
+ * 
+ * RULES:
+ * 1. Every response body is read EXACTLY ONCE
+ * 2. Only GET /jobs/{id} is used for job polling (not /status)
+ * 3. ONE safe request helper
+ * 4. ONE unified job polling utility
  */
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || '';
@@ -48,34 +54,68 @@ export const setUser = (user) => {
 };
 
 /**
- * Make API request with auth
+ * CORE REQUEST HELPER - THE ONLY WAY TO MAKE API CALLS
+ * 
+ * - Reads response ONCE as text
+ * - Parses JSON ONCE
+ * - Throws explicit errors
  */
-const apiRequest = async (endpoint, options = {}) => {
+const request = async (endpoint, options = {}) => {
   const token = getToken();
+  const isFormData = options.body instanceof FormData;
   
-  const headers = {
-    'Content-Type': 'application/json',
-    ...options.headers,
-  };
+  const headers = {};
   
+  // Set Content-Type only for non-FormData requests
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
+  
+  // Add auth token if present
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
   
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  // Merge with custom headers
+  Object.assign(headers, options.headers || {});
+  
+  let response;
+  try {
+    response = await fetch(`${API_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
+  } catch (networkError) {
+    const error = new Error(`Network error: ${networkError.message}`);
+    error.status = 0;
+    throw error;
+  }
   
   // Handle 401 - clear auth
   if (response.status === 401) {
     clearAuth();
   }
   
-  const data = await response.json();
+  // Read response body ONCE as text
+  const responseText = await response.text();
   
+  // Parse JSON ONCE
+  let data;
+  try {
+    data = JSON.parse(responseText);
+  } catch (parseError) {
+    const error = new Error(`Invalid JSON response: ${responseText.substring(0, 100)}`);
+    error.status = response.status;
+    error.rawResponse = responseText;
+    throw error;
+  }
+  
+  // Handle non-OK responses
   if (!response.ok) {
-    throw new Error(data.detail || data.message || 'API request failed');
+    const error = new Error(data.detail || data.message || `Request failed: ${response.status}`);
+    error.status = response.status;
+    error.data = data;
+    throw error;
   }
   
   return data;
@@ -86,7 +126,7 @@ const apiRequest = async (endpoint, options = {}) => {
  */
 export const authAPI = {
   register: async (email, password, name) => {
-    const data = await apiRequest('/auth/register', {
+    const data = await request('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ email, password, name }),
     });
@@ -96,7 +136,7 @@ export const authAPI = {
   },
   
   login: async (email, password) => {
-    const data = await apiRequest('/auth/login', {
+    const data = await request('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
@@ -106,11 +146,11 @@ export const authAPI = {
   },
   
   getMe: async () => {
-    return apiRequest('/auth/me');
+    return request('/auth/me');
   },
   
   getCredits: async () => {
-    return apiRequest('/auth/credits');
+    return request('/auth/credits');
   },
   
   logout: () => {
@@ -123,29 +163,29 @@ export const authAPI = {
  */
 export const projectsAPI = {
   create: async (name, type, settings = {}) => {
-    return apiRequest('/projects', {
+    return request('/projects', {
       method: 'POST',
       body: JSON.stringify({ name, type, settings }),
     });
   },
   
   list: async (page = 1, perPage = 20) => {
-    return apiRequest(`/projects?page=${page}&per_page=${perPage}`);
+    return request(`/projects?page=${page}&per_page=${perPage}`);
   },
   
   get: async (projectId) => {
-    return apiRequest(`/projects/${projectId}`);
+    return request(`/projects/${projectId}`);
   },
   
   update: async (projectId, updates) => {
-    return apiRequest(`/projects/${projectId}`, {
+    return request(`/projects/${projectId}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
     });
   },
   
   delete: async (projectId) => {
-    return apiRequest(`/projects/${projectId}`, {
+    return request(`/projects/${projectId}`, {
       method: 'DELETE',
     });
   },
@@ -156,30 +196,20 @@ export const projectsAPI = {
  */
 export const videosAPI = {
   upload: async (file, projectId = null) => {
-    const token = getToken();
     const formData = new FormData();
     formData.append('file', file);
     if (projectId) {
       formData.append('project_id', projectId);
     }
     
-    const response = await fetch(`${API_URL}/videos/upload`, {
+    return request('/videos/upload', {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
       body: formData,
     });
-    
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.detail || 'Upload failed');
-    }
-    return data;
   },
   
   fromUrl: async (url, projectId = null) => {
-    return apiRequest('/videos/from-url', {
+    return request('/videos/from-url', {
       method: 'POST',
       body: JSON.stringify({ url, project_id: projectId }),
     });
@@ -187,21 +217,20 @@ export const videosAPI = {
   
   list: async (projectId = null) => {
     const params = projectId ? `?project_id=${projectId}` : '';
-    return apiRequest(`/videos${params}`);
+    return request(`/videos${params}`);
   },
   
   get: async (videoId) => {
-    return apiRequest(`/videos/${videoId}`);
+    return request(`/videos/${videoId}`);
   },
 };
 
 /**
- * Tools API
+ * Tools API - Submit tool jobs
  */
 export const toolsAPI = {
-  // Split Screen - REAL IMPLEMENTATION
   splitScreen: async ({ layout, topVideoUrl, bottomVideoUrl }) => {
-    return apiRequest('/tools/split-screen', {
+    return request('/tools/split-screen', {
       method: 'POST',
       body: JSON.stringify({
         layout,
@@ -211,146 +240,157 @@ export const toolsAPI = {
     });
   },
   
-  // Auto Clip - MOCKED (coming soon)
-  autoClip: async ({ videoUrl, targetDuration, numClips }) => {
-    return apiRequest('/tools/auto-clip', {
+  voiceover: async ({ text, language, gender }) => {
+    return request('/tools/voiceover', {
+      method: 'POST',
+      body: JSON.stringify({ text, language, gender }),
+    });
+  },
+  
+  autoClip: async ({ videoUrl, numClips, clipDurationMin, clipDurationMax }) => {
+    return request('/tools/auto-clip', {
       method: 'POST',
       body: JSON.stringify({
         video_url: videoUrl,
-        target_duration: targetDuration,
         num_clips: numClips,
+        clip_duration_min: clipDurationMin,
+        clip_duration_max: clipDurationMax,
       }),
     });
   },
   
-  // Text Story - MOCKED
-  textStory: async ({ script, voiceId, backgroundVideo, musicTrack }) => {
-    return apiRequest('/tools/text-story', {
-      method: 'POST',
-      body: JSON.stringify({
-        script,
-        voice_id: voiceId,
-        background_video: backgroundVideo,
-        music_track: musicTrack,
-      }),
-    });
-  },
-  
-  // Faceless Video - MOCKED
-  faceless: async ({ script, style, voiceId }) => {
-    return apiRequest('/tools/faceless', {
-      method: 'POST',
-      body: JSON.stringify({
-        script,
-        style,
-        voice_id: voiceId,
-      }),
-    });
-  },
-  
-  // Voiceover - MOCKED
-  voiceover: async ({ text, voiceId, speed }) => {
-    return apiRequest('/tools/voiceover', {
-      method: 'POST',
-      body: JSON.stringify({
-        text,
-        voice_id: voiceId,
-        speed,
-      }),
-    });
-  },
-  
-  // Transcription - MOCKED
   transcription: async ({ videoUrl, language }) => {
-    return apiRequest('/tools/transcription', {
+    return request('/tools/transcription', {
       method: 'POST',
       body: JSON.stringify({
         video_url: videoUrl,
         language,
-        include_timestamps: true,
-      }),
-    });
-  },
-  
-  // AI Images - MOCKED
-  aiImages: async ({ prompt, style, numImages }) => {
-    return apiRequest('/tools/ai-images', {
-      method: 'POST',
-      body: JSON.stringify({
-        prompt,
-        style,
-        num_images: numImages,
-      }),
-    });
-  },
-  
-  // Export - MOCKED
-  export: async ({ projectId, format, quality, platform }) => {
-    return apiRequest('/tools/export', {
-      method: 'POST',
-      body: JSON.stringify({
-        project_id: projectId,
-        format,
-        quality,
-        platform,
       }),
     });
   },
 };
 
 /**
- * Jobs API
+ * Jobs API - SINGLE SOURCE OF TRUTH
+ * 
+ * RULE: Only GET /jobs/{id} is used - NOT /jobs/{id}/status
  */
 export const jobsAPI = {
+  /**
+   * Get full job details including output_data
+   * This is the ONLY endpoint frontend should use for job status
+   */
+  get: async (jobId) => {
+    return request(`/jobs/${jobId}`);
+  },
+  
   list: async (projectId = null) => {
     const params = projectId ? `?project_id=${projectId}` : '';
-    return apiRequest(`/jobs${params}`);
-  },
-  
-  get: async (jobId) => {
-    return apiRequest(`/jobs/${jobId}`);
-  },
-  
-  getStatus: async (jobId) => {
-    return apiRequest(`/jobs/${jobId}/status`);
+    return request(`/jobs${params}`);
   },
   
   cancel: async (jobId) => {
-    return apiRequest(`/jobs/${jobId}/cancel`, {
+    return request(`/jobs/${jobId}/cancel`, {
       method: 'POST',
     });
   },
-  
-  // Poll job until complete or failed
-  pollUntilComplete: async (jobId, onProgress, intervalMs = 2000, maxAttempts = 120) => {
-    let attempts = 0;
-    
-    while (attempts < maxAttempts) {
-      const status = await jobsAPI.getStatus(jobId);
-      
-      if (onProgress) {
-        onProgress(status);
-      }
-      
-      if (status.status === 'completed') {
-        // Get full job details with output
-        return jobsAPI.get(jobId);
-      }
-      
-      if (status.status === 'failed') {
-        throw new Error(status.error_message || 'Job failed');
-      }
-      
-      if (status.status === 'cancelled') {
-        throw new Error('Job was cancelled');
-      }
-      
-      await new Promise(resolve => setTimeout(resolve, intervalMs));
-      attempts++;
-    }
-    
-    throw new Error('Job timed out');
+};
+
+/**
+ * Ingest API
+ */
+export const ingestAPI = {
+  youtube: async (url) => {
+    return request('/ingest/youtube', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    });
   },
+  
+  youtubeInfo: async (url) => {
+    return request('/ingest/youtube/info', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    });
+  },
+};
+
+/**
+ * UNIFIED JOB POLLING UTILITY
+ * 
+ * ALL tools must use this - no custom polling logic allowed
+ * 
+ * @param {string} jobId - The job ID to poll
+ * @param {function} onUpdate - Callback for status updates: (job) => void
+ * @param {object} options - Polling options
+ * @returns {function} cleanup function to stop polling
+ */
+export const pollJob = (jobId, onUpdate, options = {}) => {
+  const {
+    intervalMs = 1500,
+    maxAttempts = 120,
+  } = options;
+  
+  let attempts = 0;
+  let stopped = false;
+  let timeoutId = null;
+  
+  const poll = async () => {
+    if (stopped) return;
+    
+    try {
+      // Use GET /jobs/{id} - the ONLY source of truth
+      const job = await jobsAPI.get(jobId);
+      
+      // Call update callback with full job data
+      onUpdate({
+        status: job.status,
+        progress: job.progress || 0,
+        output_data: job.output_data || null,
+        error: job.error_message || null,
+        completed_at: job.completed_at,
+      });
+      
+      // Check terminal states
+      if (job.status === 'completed' || job.status === 'failed' || job.status === 'cancelled') {
+        stopped = true;
+        return;
+      }
+      
+      // Continue polling if not terminal
+      attempts++;
+      if (attempts < maxAttempts && !stopped) {
+        timeoutId = setTimeout(poll, intervalMs);
+      } else if (!stopped) {
+        onUpdate({
+          status: 'failed',
+          progress: 0,
+          output_data: null,
+          error: 'Job polling timed out',
+        });
+      }
+    } catch (err) {
+      // On error, report and stop
+      onUpdate({
+        status: 'failed',
+        progress: 0,
+        output_data: null,
+        error: err.message || 'Failed to fetch job status',
+      });
+      stopped = true;
+    }
+  };
+  
+  // Start polling immediately
+  poll();
+  
+  // Return cleanup function
+  return () => {
+    stopped = true;
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+  };
 };
 
 /**
@@ -371,27 +411,6 @@ export const isYouTubeUrl = (url) => {
 };
 
 /**
- * Ingest API - for ingesting media from various sources
- */
-export const ingestAPI = {
-  // Download YouTube video
-  youtube: async (url) => {
-    return apiRequest('/ingest/youtube', {
-      method: 'POST',
-      body: JSON.stringify({ url }),
-    });
-  },
-  
-  // Get YouTube video info without downloading
-  youtubeInfo: async (url) => {
-    return apiRequest('/ingest/youtube/info', {
-      method: 'POST',
-      body: JSON.stringify({ url }),
-    });
-  },
-};
-
-/**
  * Check if user is authenticated
  */
 export const isAuthenticated = () => {
@@ -399,15 +418,19 @@ export const isAuthenticated = () => {
 };
 
 /**
- * Tool Status - which tools have real implementations
+ * Tool Status - which tools are active
+ * 
+ * STABILIZATION MODE:
+ * - Only Split Screen and Voiceover are ACTIVE
+ * - Auto Clip and Transcription are DISABLED for stabilization
  */
 export const TOOL_STATUS = {
-  SPLIT_SCREEN_TOP_BOTTOM: 'real',
+  SPLIT_SCREEN_TOP_BOTTOM: 'active',
   SPLIT_SCREEN_LEFT_RIGHT: 'coming_soon',
   SPLIT_SCREEN_PIP: 'coming_soon',
-  AUTO_CLIP: 'real',
-  TRANSCRIPTION: 'real',
-  VOICEOVER: 'real',
+  VOICEOVER: 'active',
+  AUTO_CLIP: 'disabled', // Temporarily disabled for stabilization
+  TRANSCRIPTION: 'disabled', // Temporarily disabled for stabilization
   TEXT_STORY: 'coming_soon',
   FACELESS: 'coming_soon',
   AI_IMAGES: 'coming_soon',
@@ -416,6 +439,7 @@ export const TOOL_STATUS = {
   WORKFLOWS: 'coming_soon',
 };
 
+// Default export for convenience
 export default {
   auth: authAPI,
   projects: projectsAPI,
@@ -426,129 +450,6 @@ export default {
   getOutputUrl,
   isYouTubeUrl,
   isAuthenticated,
+  pollJob,
   TOOL_STATUS,
-  // Convenience methods for direct API calls (axios-like interface)
-  post: async (endpoint, data, options = {}) => {
-    const token = getToken();
-    const isMultipart = data instanceof FormData;
-    
-    // Build headers - merge with any passed options.headers
-    const headers = {
-      ...(options.headers || {}),
-    };
-    
-    // Only set Content-Type for non-multipart (let browser set it for FormData)
-    if (!isMultipart) {
-      headers['Content-Type'] = 'application/json';
-    }
-    
-    // Always set Authorization if we have a token
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    
-    console.log(`[API POST] ${endpoint}`, { hasToken: !!token, isMultipart });
-    
-    let response;
-    try {
-      response = await fetch(`${API_URL}${endpoint}`, {
-        method: 'POST',
-        headers,
-        body: isMultipart ? data : JSON.stringify(data),
-      });
-    } catch (fetchError) {
-      console.error(`[API POST] Network error for ${endpoint}:`, fetchError);
-      const error = new Error(`Network error: ${fetchError.message}`);
-      error.response = { data: null, status: 0 };
-      throw error;
-    }
-    
-    console.log(`[API POST] ${endpoint} response status:`, response.status);
-    
-    if (response.status === 401) {
-      clearAuth();
-    }
-    
-    // Read response body as text first to handle non-JSON responses
-    const responseText = await response.text();
-    console.log(`[API POST] ${endpoint} response body:`, responseText.substring(0, 200));
-    
-    let result;
-    try {
-      result = JSON.parse(responseText);
-    } catch (parseError) {
-      console.error(`[API POST] JSON parse error for ${endpoint}:`, parseError, 'Raw:', responseText.substring(0, 500));
-      const error = new Error(`Expected JSON but got: ${responseText.substring(0, 100)}...`);
-      error.response = { data: responseText, status: response.status };
-      throw error;
-    }
-    
-    if (!response.ok) {
-      const errorMsg = result.detail || result.message || `API error: ${response.status}`;
-      console.error(`[API POST] ${endpoint} error:`, errorMsg);
-      const error = new Error(errorMsg);
-      error.response = { data: result, status: response.status };
-      throw error;
-    }
-    
-    return { data: result };
-  },
-  get: async (endpoint, options = {}) => {
-    const token = getToken();
-    
-    // Build headers - merge with any passed options.headers
-    const headers = {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    };
-    
-    // Always set Authorization if we have a token
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    
-    console.log(`[API GET] ${endpoint}`, { hasToken: !!token });
-    
-    let response;
-    try {
-      response = await fetch(`${API_URL}${endpoint}`, {
-        method: 'GET',
-        headers,
-      });
-    } catch (fetchError) {
-      console.error(`[API GET] Network error for ${endpoint}:`, fetchError);
-      const error = new Error(`Network error: ${fetchError.message}`);
-      error.response = { data: null, status: 0 };
-      throw error;
-    }
-    
-    console.log(`[API GET] ${endpoint} response status:`, response.status);
-    
-    if (response.status === 401) {
-      clearAuth();
-    }
-    
-    // Read response body as text first to handle non-JSON responses
-    const responseText = await response.text();
-    
-    let result;
-    try {
-      result = JSON.parse(responseText);
-    } catch (parseError) {
-      console.error(`[API GET] JSON parse error for ${endpoint}:`, parseError, 'Raw:', responseText.substring(0, 500));
-      const error = new Error(`Expected JSON but got: ${responseText.substring(0, 100)}...`);
-      error.response = { data: responseText, status: response.status };
-      throw error;
-    }
-    
-    if (!response.ok) {
-      const errorMsg = result.detail || result.message || `API error: ${response.status}`;
-      console.error(`[API GET] ${endpoint} error:`, errorMsg);
-      const error = new Error(errorMsg);
-      error.response = { data: result, status: response.status };
-      throw error;
-    }
-    
-    return { data: result };
-  },
 };
