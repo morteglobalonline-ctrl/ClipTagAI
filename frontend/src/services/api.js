@@ -429,20 +429,66 @@ export default {
   TOOL_STATUS,
   // Convenience methods for direct API calls (axios-like interface)
   post: async (endpoint, data, options = {}) => {
-    const isMultipart = options.headers?.['Content-Type'] === 'multipart/form-data';
-    const result = await apiRequest(endpoint, {
+    const token = getToken();
+    const isMultipart = data instanceof FormData;
+    
+    const headers = {};
+    if (!isMultipart) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    
+    const response = await fetch(`${API_URL}${endpoint}`, {
       method: 'POST',
+      headers,
       body: isMultipart ? data : JSON.stringify(data),
-      headers: isMultipart ? { 'Content-Type': 'multipart/form-data' } : undefined,
       ...options,
     });
+    
+    if (response.status === 401) {
+      clearAuth();
+    }
+    
+    const result = await response.json();
+    
+    if (!response.ok) {
+      const error = new Error(result.detail || result.message || 'API request failed');
+      error.response = { data: result, status: response.status };
+      throw error;
+    }
+    
     return { data: result };
   },
   get: async (endpoint, options = {}) => {
-    const result = await apiRequest(endpoint, {
+    const token = getToken();
+    
+    const headers = {
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    
+    const response = await fetch(`${API_URL}${endpoint}`, {
       method: 'GET',
+      headers,
       ...options,
     });
+    
+    if (response.status === 401) {
+      clearAuth();
+    }
+    
+    const result = await response.json();
+    
+    if (!response.ok) {
+      const error = new Error(result.detail || result.message || 'API request failed');
+      error.response = { data: result, status: response.status };
+      throw error;
+    }
+    
     return { data: result };
   },
 };
