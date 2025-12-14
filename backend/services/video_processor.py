@@ -123,41 +123,37 @@ class VideoProcessingService:
             if progress_callback:
                 await progress_callback(10, "Preparing videos...")
             
-            # Target dimensions for 9:16 vertical video
-            target_width = 1080
-            target_height = 1920
-            half_height = target_height // 2  # 960 each
+            # Target dimensions for 9:16 vertical video (reduced for faster encoding)
+            target_width = 720
+            target_height = 1280
+            half_height = target_height // 2  # 640 each
             
-            # ffmpeg command for split screen
-            # - Scale both videos to 1080x960
-            # - Stack vertically
-            # - Use audio from video A only
-            # - Output H.264 + AAC
-            
+            # ffmpeg command for split screen - optimized for speed
             ffmpeg_cmd = [
                 'ffmpeg',
                 '-y',  # Overwrite output
+                '-t', '30',  # Only process first 30 seconds of input
                 '-i', video_a_path,  # Input 0: top video
+                '-t', '30',  # Only process first 30 seconds of input
                 '-i', video_b_path,  # Input 1: bottom video
                 '-filter_complex',
-                f'''
-                [0:v]scale={target_width}:{half_height}:force_original_aspect_ratio=decrease,
-                pad={target_width}:{half_height}:(ow-iw)/2:(oh-ih)/2:black,
-                setsar=1[top];
-                [1:v]scale={target_width}:{half_height}:force_original_aspect_ratio=decrease,
-                pad={target_width}:{half_height}:(ow-iw)/2:(oh-ih)/2:black,
-                setsar=1[bottom];
-                [top][bottom]vstack=inputs=2[outv]
-                '''.replace('\n', '').replace('  ', ''),
+                f'[0:v]scale={target_width}:{half_height}:force_original_aspect_ratio=decrease,'
+                f'pad={target_width}:{half_height}:(ow-iw)/2:(oh-ih)/2:black,fps=24,setsar=1[top];'
+                f'[1:v]scale={target_width}:{half_height}:force_original_aspect_ratio=decrease,'
+                f'pad={target_width}:{half_height}:(ow-iw)/2:(oh-ih)/2:black,fps=24,setsar=1[bottom];'
+                '[top][bottom]vstack=inputs=2[outv]',
                 '-map', '[outv]',  # Map video output
                 '-map', '0:a?',     # Map audio from first input (optional)
                 '-c:v', 'libx264',  # H.264 video codec
-                '-preset', 'ultrafast',  # Fast encoding for quicker processing
-                '-crf', '28',       # Slightly lower quality for speed (18-28 is good range)
+                '-preset', 'ultrafast',  # Fastest encoding
+                '-tune', 'fastdecode',  # Optimize for fast decoding
+                '-crf', '32',       # Lower quality for speed
                 '-c:a', 'aac',      # AAC audio codec
-                '-b:a', '128k',     # Audio bitrate
-                '-movflags', '+faststart',  # Enable fast start for web playback
-                '-t', '60',         # Limit to 1 minute max for faster processing
+                '-b:a', '96k',      # Audio bitrate
+                '-ac', '1',         # Mono audio
+                '-ar', '22050',     # Lower sample rate
+                '-shortest',        # End when shortest input ends
+                '-t', '30',         # Max 30 seconds output
                 str(output_path)
             ]
             
@@ -166,14 +162,22 @@ class VideoProcessingService:
             
             logger.info(f"Running ffmpeg command...")
             
-            # Run ffmpeg
+            # Run ffmpeg with timeout
             process = await asyncio.create_subprocess_exec(
                 *ffmpeg_cmd,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE
             )
             
-            stdout, stderr = await process.communicate()
+            try:
+                stdout, stderr = await asyncio.wait_for(
+                    process.communicate(),
+                    timeout=120  # 2 minute timeout
+                )
+            except asyncio.TimeoutError:
+                process.kill()
+                await process.wait()
+                return False, "", "Render timed out after 2 minutes"
             
             if process.returncode != 0:
                 error_msg = stderr.decode()
