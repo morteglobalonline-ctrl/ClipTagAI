@@ -72,17 +72,39 @@ const SplitScreenTool = () => {
       if (topIsYoutube) {
         setStatusMessage('Downloading top video from YouTube...');
         setProgress(5);
-        const ingestResult = await ingestAPI.youtube(finalTopUrl);
-        finalTopUrl = ingestResult.media_url;
-        setProgress(topIsYoutube && bottomIsYoutube ? 25 : 40);
+        try {
+          const ingestResult = await ingestAPI.youtube(finalTopUrl);
+          finalTopUrl = ingestResult.media_url;
+          setProgress(topIsYoutube && bottomIsYoutube ? 25 : 40);
+        } catch (err) {
+          const errorMsg = err.response?.data?.detail || err.message;
+          if (err.response?.status === 503 || errorMsg.includes('unavailable')) {
+            setError('YouTube download unavailable. Please use direct video URLs (MP4) instead.');
+          } else {
+            setError('Failed to download top video: ' + errorMsg);
+          }
+          setIsProcessing(false);
+          return;
+        }
       }
       
       if (bottomIsYoutube) {
         setStatusMessage('Downloading bottom video from YouTube...');
         setProgress(topIsYoutube ? 25 : 5);
-        const ingestResult = await ingestAPI.youtube(finalBottomUrl);
-        finalBottomUrl = ingestResult.media_url;
-        setProgress(40);
+        try {
+          const ingestResult = await ingestAPI.youtube(finalBottomUrl);
+          finalBottomUrl = ingestResult.media_url;
+          setProgress(40);
+        } catch (err) {
+          const errorMsg = err.response?.data?.detail || err.message;
+          if (err.response?.status === 503 || errorMsg.includes('unavailable')) {
+            setError('YouTube download unavailable. Please use direct video URLs (MP4) instead.');
+          } else {
+            setError('Failed to download bottom video: ' + errorMsg);
+          }
+          setIsProcessing(false);
+          return;
+        }
       }
       
       // Create the split screen job
