@@ -1,22 +1,19 @@
+/**
+ * Auto Clip Tool - COMING SOON
+ * AI-powered video clipping is not yet implemented
+ */
 import React, { useState } from 'react';
-import { Upload, Link as LinkIcon, Scissors, Sparkles, Clock, ChevronRight } from 'lucide-react';
+import { Upload, Link as LinkIcon, Scissors, Sparkles, Clock, AlertCircle } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
-import { Textarea } from '../../ui/textarea';
 import { Slider } from '../../ui/slider';
+import { ComingSoonBanner } from '../../shared/ComingSoon';
 
 const AutoClipTool = () => {
   const [inputMethod, setInputMethod] = useState('url');
   const [videoUrl, setVideoUrl] = useState('');
   const [clipDuration, setClipDuration] = useState([30]);
-  const [isProcessing, setIsProcessing] = useState(false);
-
-  const handleGenerate = () => {
-    setIsProcessing(true);
-    setTimeout(() => {
-      setIsProcessing(false);
-    }, 3000);
-  };
+  const [selectedClips, setSelectedClips] = useState(5);
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
@@ -33,8 +30,11 @@ const AutoClipTool = () => {
         </div>
       </div>
 
+      {/* Coming Soon Banner */}
+      <ComingSoonBanner message="Auto Clip AI is coming soon" />
+
       {/* Input Section */}
-      <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5">
+      <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5 opacity-60">
         <h2 className="text-lg font-semibold text-white mb-4">Upload Your Video</h2>
         
         {/* Input Method Toggle */}
@@ -43,6 +43,7 @@ const AutoClipTool = () => {
             variant={inputMethod === 'url' ? 'default' : 'outline'}
             onClick={() => setInputMethod('url')}
             className={inputMethod === 'url' ? 'bg-white text-black' : 'border-white/10 text-gray-400'}
+            disabled
           >
             <LinkIcon className="w-4 h-4 mr-2" />
             Video URL
@@ -51,6 +52,7 @@ const AutoClipTool = () => {
             variant={inputMethod === 'upload' ? 'default' : 'outline'}
             onClick={() => setInputMethod('upload')}
             className={inputMethod === 'upload' ? 'bg-white text-black' : 'border-white/10 text-gray-400'}
+            disabled
           >
             <Upload className="w-4 h-4 mr-2" />
             Upload File
@@ -67,11 +69,12 @@ const AutoClipTool = () => {
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
                 className="bg-white/5 border-white/10 text-white placeholder:text-gray-500"
+                disabled
               />
             </div>
           </div>
         ) : (
-          <div className="border-2 border-dashed border-white/10 rounded-xl p-12 text-center hover:border-purple-500/50 transition-colors cursor-pointer">
+          <div className="border-2 border-dashed border-white/10 rounded-xl p-12 text-center">
             <Upload className="w-12 h-12 text-gray-500 mx-auto mb-4" />
             <p className="text-white font-medium mb-2">Drop your video here</p>
             <p className="text-gray-500 text-sm">or click to browse (MP4, MOV, up to 1GB)</p>
@@ -80,7 +83,7 @@ const AutoClipTool = () => {
       </div>
 
       {/* Settings */}
-      <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5">
+      <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5 opacity-60">
         <h2 className="text-lg font-semibold text-white mb-4">Clip Settings</h2>
         
         <div className="space-y-6">
@@ -97,6 +100,7 @@ const AutoClipTool = () => {
               max={60}
               step={5}
               className="w-full"
+              disabled
             />
             <div className="flex justify-between mt-2">
               <span className="text-xs text-gray-500">15s</span>
@@ -112,7 +116,9 @@ const AutoClipTool = () => {
                 <Button
                   key={num}
                   variant="outline"
-                  className="border-white/10 text-gray-400 hover:bg-white/10 hover:text-white"
+                  className={`border-white/10 ${selectedClips === num ? 'bg-white/10 text-white' : 'text-gray-400'}`}
+                  onClick={() => setSelectedClips(num)}
+                  disabled
                 >
                   {num} clips
                 </Button>
@@ -129,40 +135,37 @@ const AutoClipTool = () => {
                 <p className="text-gray-500 text-sm">Add captions, effects, and transitions</p>
               </div>
             </div>
-            <div className="w-12 h-6 rounded-full bg-purple-500 relative cursor-pointer">
-              <div className="w-5 h-5 rounded-full bg-white absolute right-0.5 top-0.5" />
+            <div className="w-12 h-6 rounded-full bg-gray-600 relative cursor-not-allowed">
+              <div className="w-5 h-5 rounded-full bg-gray-400 absolute left-0.5 top-0.5" />
             </div>
           </div>
         </div>
       </div>
 
-      {/* Generate Button */}
-      <div className="flex justify-center">
+      {/* Generate Button - Disabled */}
+      <div className="flex flex-col items-center gap-4">
         <Button
-          onClick={handleGenerate}
-          disabled={isProcessing || !videoUrl}
-          className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-semibold px-12 py-6 text-lg rounded-xl flex items-center gap-2 disabled:opacity-50"
+          disabled
+          className="bg-gradient-to-r from-purple-500 to-pink-500 text-white font-semibold px-12 py-6 text-lg rounded-xl flex items-center gap-2 opacity-50 cursor-not-allowed"
         >
-          {isProcessing ? (
-            <>
-              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              Processing...
-            </>
-          ) : (
-            <>
-              <Scissors className="w-5 h-5" />
-              Generate Clips
-            </>
-          )}
+          <Scissors className="w-5 h-5" />
+          Generate Clips
         </Button>
+        <div className="flex items-center gap-2 text-yellow-400 text-sm">
+          <AlertCircle className="w-4 h-4" />
+          <span>AI clip generation is coming soon</span>
+        </div>
       </div>
 
       {/* Info Card */}
       <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-start gap-3">
         <Clock className="w-5 h-5 text-purple-400 flex-shrink-0 mt-0.5" />
         <div>
-          <p className="text-white font-medium">Processing Time</p>
-          <p className="text-gray-400 text-sm">Depending on video length, processing usually takes 2-5 minutes. You'll be notified when your clips are ready.</p>
+          <p className="text-white font-medium">How it will work</p>
+          <p className="text-gray-400 text-sm">
+            Once enabled, our AI will analyze your video to find the most engaging moments 
+            and automatically create viral-worthy clips with captions and effects.
+          </p>
         </div>
       </div>
     </div>
