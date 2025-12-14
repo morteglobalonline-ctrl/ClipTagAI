@@ -115,17 +115,21 @@ class YouTubeService:
             output_filename = f"yt_{unique_id}_{safe_title}.mp4"
             output_path = self.media_dir / output_filename
             
-            # yt-dlp options for best quality MP4
+            # yt-dlp options - use format that's more likely to work
             ydl_opts = {
-                'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
-                'outtmpl': str(output_path),
+                'format': 'best[ext=mp4]/best',  # Simpler format selection
+                'outtmpl': str(output_path).replace('.mp4', ''),  # yt-dlp adds extension
                 'quiet': True,
                 'no_warnings': True,
-                'merge_output_format': 'mp4',
-                'postprocessors': [{
-                    'key': 'FFmpegVideoConvertor',
-                    'preferedformat': 'mp4',
-                }],
+                'no_check_certificates': True,
+                'ignoreerrors': False,
+                'extract_flat': False,
+                # Add user agent to avoid blocks
+                'http_headers': {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                    'Accept-Language': 'en-us,en;q=0.5',
+                },
             }
             
             logger.info(f"Downloading to: {output_path}")
