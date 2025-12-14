@@ -363,6 +363,35 @@ export const getOutputUrl = (path) => {
 };
 
 /**
+ * Check if URL is a YouTube URL
+ */
+export const isYouTubeUrl = (url) => {
+  if (!url) return false;
+  return url.includes('youtube.com') || url.includes('youtu.be');
+};
+
+/**
+ * Ingest API - for ingesting media from various sources
+ */
+export const ingestAPI = {
+  // Download YouTube video
+  youtube: async (url) => {
+    return apiRequest('/ingest/youtube', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    });
+  },
+  
+  // Get YouTube video info without downloading
+  youtubeInfo: async (url) => {
+    return apiRequest('/ingest/youtube/info', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    });
+  },
+};
+
+/**
  * Check if user is authenticated
  */
 export const isAuthenticated = () => {
