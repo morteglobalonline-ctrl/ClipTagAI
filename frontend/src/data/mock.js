@@ -1,4 +1,4 @@
-// ClipWayAI Mock Data
+// ClipTek AI Mock Data
 
 export const testimonials = [
   {
