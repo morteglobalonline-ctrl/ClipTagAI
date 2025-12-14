@@ -134,7 +134,12 @@ const AutoClipTool = () => {
           setProgress(20);
         } catch (err) {
           const errorMsg = err.response?.data?.detail || err.message;
-          setError('YouTube download failed: ' + errorMsg);
+          // Check if it's a YouTube restriction issue
+          if (err.response?.status === 503 || errorMsg.includes('unavailable') || errorMsg.includes('restricted')) {
+            setError('YouTube download is currently unavailable due to platform restrictions. Please use a direct video URL (MP4, MOV) instead.');
+          } else {
+            setError('YouTube download failed: ' + errorMsg);
+          }
           setIsProcessing(false);
           return;
         }
