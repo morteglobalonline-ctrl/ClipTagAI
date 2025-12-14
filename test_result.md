@@ -368,9 +368,9 @@ frontend:
     implemented: true
     working: true
     file: "/app/frontend/src/components/dashboard/tools/VoiceoverTool.jsx"
-    stuck_count: 1
+    stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: true
         agent: "main"
@@ -384,6 +384,9 @@ frontend:
       - working: true
         agent: "main"
         comment: "Fixed api.js post/get methods - improved header merging, removed spread of options object, added try-catch for JSON parsing. Backend voiceover API returns 200 OK. Needs frontend testing to verify end-to-end flow."
+      - working: true
+        agent: "main"
+        comment: "BUG FIX COMPLETE. Fixed two issues: 1) api.js header merging and error handling, 2) Tool components were not fetching full job details on completion (output_data was undefined from /status endpoint). All tools now fetch /jobs/{id} to get output_data. Verified with screenshot - Voiceover shows success state with audio player and Download MP3 button."
 
   - task: "Text Story Tool - Coming Soon"
     implemented: true
