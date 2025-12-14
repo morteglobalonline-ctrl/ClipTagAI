@@ -334,9 +334,6 @@ class VideoProcessingService:
             if usable_duration < clip_duration_min:
                 return False, [], f"Video too short to extract {clip_duration_min}s clips"
             
-            # Calculate spacing between clip start points
-            avg_clip_duration = (clip_duration_min + clip_duration_max) / 2
-            
             clips = []
             unique_id = str(uuid.uuid4())[:8]
             
