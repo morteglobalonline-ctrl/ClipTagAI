@@ -227,13 +227,15 @@ class TestTools:
                 headers={"Authorization": f"Bearer {TOKEN}"},
                 json={
                     "text": "Hello, this is a test voiceover for ClipTagAI.",
-                    "voice_id": "emma",
-                    "speed": 1.0
+                    "language": "en",
+                    "gender": "default"
                 }
             )
             assert response.status_code == 200, f"Voiceover failed: {response.text}"
             data = response.json()
-            assert "estimated_duration" in data
+            assert "job_id" in data
+            assert "project_id" in data
+            assert data["status"] == "queued"
 
 
 class TestJobs:
