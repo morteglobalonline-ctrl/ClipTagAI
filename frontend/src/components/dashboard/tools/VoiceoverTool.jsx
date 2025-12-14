@@ -47,11 +47,11 @@ const VoiceoverTool = () => {
   const pollJobStatus = async (jobId) => {
     try {
       const response = await api.get(`/jobs/${jobId}/status`);
-      const { status, progress: jobProgress, output_data, error_message } = response.data;
+      const { status, progress: jobProgress, error_message } = response.data;
       
       setProgress(jobProgress || 0);
       
-      if (status === 'running') {
+      if (status === 'running' || status === 'queued') {
         if (jobProgress < 30) {
           setStatusMessage('Preparing text-to-speech...');
         } else if (jobProgress < 80) {
@@ -61,19 +61,29 @@ const VoiceoverTool = () => {
         }
       } else if (status === 'completed') {
         clearInterval(pollIntervalRef.current);
-        setIsProcessing(false);
         setStatusMessage('Voiceover generated!');
-        if (output_data) {
-          const baseUrl = process.env.REACT_APP_BACKEND_URL || '';
-          setResult({
-            audioUrl: `${baseUrl}${output_data.audio_url || output_data.audio_download_url}`,
-            voiceUsed: output_data.voice_used,
-            language: output_data.language,
-            languageName: output_data.language_name,
-            durationSec: output_data.duration_sec,
-            wordCount: output_data.word_count,
-          });
+        
+        // Fetch full job details to get output_data
+        try {
+          const fullJobResponse = await api.get(`/jobs/${jobId}`);
+          const output_data = fullJobResponse.data.output_data;
+          
+          if (output_data) {
+            const baseUrl = process.env.REACT_APP_BACKEND_URL || '';
+            setResult({
+              audioUrl: `${baseUrl}${output_data.audio_url || output_data.audio_download_url}`,
+              voiceUsed: output_data.voice_used,
+              language: output_data.language,
+              languageName: output_data.language_name,
+              durationSec: output_data.duration_sec,
+              wordCount: output_data.word_count,
+            });
+          }
+        } catch (detailsError) {
+          console.error('Error fetching job details:', detailsError);
         }
+        
+        setIsProcessing(false);
       } else if (status === 'failed') {
         clearInterval(pollIntervalRef.current);
         setIsProcessing(false);
