@@ -112,23 +112,31 @@ const request = async (endpoint, options = {}) => {
     throw error;
   }
   
-  console.log(`[API] ${method} ${endpoint} -> ${response.status}`);
+  // ============================================================
+  // STEP 2: CLONE RESPONSE IMMEDIATELY
+  // This protects us from any external scripts (like monitoring)
+  // that might read the original response body
+  // ============================================================
+  const responseClone = response.clone();
+  const statusCode = response.status;
+  
+  console.log(`[API] ${method} ${endpoint} -> ${statusCode}`);
   
   // Handle 401 - clear auth
-  if (response.status === 401) {
+  if (statusCode === 401) {
     clearAuth();
   }
   
   // ============================================================
-  // STEP 2: READ BODY - Called exactly once, stored in variable
+  // STEP 3: READ BODY - From the clone, not the original
   // ============================================================
   let bodyText;
   try {
-    bodyText = await response.text();
+    bodyText = await responseClone.text();
   } catch (readError) {
     console.error(`[API] Body read error: ${readError.message}`);
     const error = new Error(`Failed to read response: ${readError.message}`);
-    error.status = response.status;
+    error.status = statusCode;
     throw error;
   }
   
