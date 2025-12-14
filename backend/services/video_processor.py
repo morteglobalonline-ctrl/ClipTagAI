@@ -216,6 +216,195 @@ class VideoProcessingService:
     def get_output_url(self, filename: str) -> str:
         """Get the public URL for an output file"""
         return f"/outputs/{filename}"
+    
+    async def get_video_duration(self, file_path: str) -> float:
+        """Get video duration in seconds using ffprobe"""
+        try:
+            video_info = await self.get_video_info(file_path)
+            if video_info and 'format' in video_info:
+                return float(video_info['format'].get('duration', 0))
+            return 0
+        except Exception as e:
+            logger.error(f"Failed to get video duration: {e}")
+            return 0
+    
+    async def extract_clip(
+        self,
+        input_path: str,
+        output_path: str,
+        start_time: float,
+        duration: float
+    ) -> Tuple[bool, str]:
+        """
+        Extract a clip from a video using ffmpeg
+        
+        Args:
+            input_path: Path to source video
+            output_path: Path for output clip
+            start_time: Start time in seconds
+            duration: Duration of clip in seconds
+        
+        Returns: (success, error_message)
+        """
+        try:
+            logger.info(f"Extracting clip: start={start_time}s, duration={duration}s")
+            
+            ffmpeg_cmd = [
+                'ffmpeg',
+                '-y',
+                '-ss', str(start_time),  # Seek to start
+                '-i', input_path,
+                '-t', str(duration),  # Duration
+                '-c:v', 'libx264',
+                '-preset', 'fast',
+                '-crf', '28',
+                '-c:a', 'aac',
+                '-b:a', '128k',
+                '-movflags', '+faststart',  # Web optimization
+                str(output_path)
+            ]
+            
+            process = await asyncio.create_subprocess_exec(
+                *ffmpeg_cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            
+            try:
+                stdout, stderr = await asyncio.wait_for(
+                    process.communicate(),
+                    timeout=60  # 1 minute timeout per clip
+                )
+            except asyncio.TimeoutError:
+                process.kill()
+                await process.wait()
+                return False, "Clip extraction timed out"
+            
+            if process.returncode != 0:
+                error_msg = stderr.decode()
+                logger.error(f"Clip extraction failed: {error_msg}")
+                return False, f"Extraction failed: {error_msg[:200]}"
+            
+            # Verify output exists
+            if not os.path.exists(output_path) or os.path.getsize(output_path) < 1000:
+                return False, "Output clip is empty or missing"
+            
+            logger.info(f"Clip extracted successfully: {output_path}")
+            return True, ""
+            
+        except Exception as e:
+            logger.error(f"Clip extraction error: {e}")
+            return False, str(e)
+    
+    async def generate_auto_clips(
+        self,
+        video_path: str,
+        num_clips: int,
+        clip_duration_min: int,
+        clip_duration_max: int,
+        progress_callback=None
+    ) -> Tuple[bool, List[Dict[str, Any]], str]:
+        """
+        Generate multiple clips from a video (evenly spaced)
+        
+        Args:
+            video_path: Path to source video
+            num_clips: Number of clips to generate
+            clip_duration_min: Minimum clip duration in seconds
+            clip_duration_max: Maximum clip duration in seconds
+            progress_callback: Optional async callback for progress updates
+        
+        Returns: (success, clips_list, error_message)
+        """
+        import random
+        
+        try:
+            # Get video duration
+            total_duration = await self.get_video_duration(video_path)
+            if total_duration < 10:
+                return False, [], "Video is too short (minimum 10 seconds)"
+            
+            logger.info(f"Video duration: {total_duration}s, generating {num_clips} clips")
+            
+            # Calculate clip positions (evenly spaced)
+            # Leave some buffer at start and end
+            buffer = 2  # 2 second buffer
+            usable_duration = total_duration - (2 * buffer)
+            
+            if usable_duration < clip_duration_min:
+                return False, [], f"Video too short to extract {clip_duration_min}s clips"
+            
+            # Calculate spacing between clip start points
+            avg_clip_duration = (clip_duration_min + clip_duration_max) / 2
+            
+            clips = []
+            unique_id = str(uuid.uuid4())[:8]
+            
+            for i in range(num_clips):
+                if progress_callback:
+                    progress = 20 + int((i / num_clips) * 70)
+                    await progress_callback(progress, f"Extracting clip {i+1} of {num_clips}...")
+                
+                # Calculate start position (evenly distributed)
+                # Leave room for the clip duration
+                max_start = total_duration - clip_duration_max - buffer
+                if max_start < buffer:
+                    max_start = buffer
+                
+                segment_size = (max_start - buffer) / max(num_clips, 1)
+                start_time = buffer + (i * segment_size)
+                
+                # Add small random offset within segment (but not exceeding bounds)
+                random_offset = random.uniform(0, min(segment_size * 0.5, 5))
+                start_time = min(start_time + random_offset, max_start)
+                
+                # Determine clip duration
+                max_possible_duration = total_duration - start_time - buffer
+                clip_duration = random.uniform(
+                    clip_duration_min,
+                    min(clip_duration_max, max_possible_duration)
+                )
+                clip_duration = max(clip_duration, clip_duration_min)
+                
+                end_time = start_time + clip_duration
+                
+                # Generate output filename
+                output_filename = f"clip_{unique_id}_{i+1}.mp4"
+                output_path = self.output_dir / output_filename
+                
+                # Extract the clip
+                success, error = await self.extract_clip(
+                    video_path,
+                    str(output_path),
+                    start_time,
+                    clip_duration
+                )
+                
+                if success:
+                    file_size = os.path.getsize(output_path) if os.path.exists(output_path) else 0
+                    clips.append({
+                        'index': i + 1,
+                        'start_sec': round(start_time, 2),
+                        'end_sec': round(end_time, 2),
+                        'duration': round(clip_duration, 2),
+                        'filename': output_filename,
+                        'download_url': self.get_output_url(output_filename),
+                        'file_size': file_size
+                    })
+                else:
+                    logger.warning(f"Failed to extract clip {i+1}: {error}")
+            
+            if not clips:
+                return False, [], "Failed to extract any clips"
+            
+            if progress_callback:
+                await progress_callback(95, "Finalizing clips...")
+            
+            return True, clips, ""
+            
+        except Exception as e:
+            logger.error(f"Auto clip generation failed: {e}")
+            return False, [], str(e)
 
 
 # Global instance
