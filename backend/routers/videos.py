@@ -79,6 +79,7 @@ async def upload_video(
         filename=video_asset.filename,
         original_filename=video_asset.original_filename,
         file_url=video_asset.file_url,
+        url=video_asset.file_url,  # Alias for frontend compatibility
         file_size=video_asset.file_size,
         format=video_asset.format,
         mime_type=video_asset.mime_type,
