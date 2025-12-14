@@ -1,24 +1,22 @@
 /**
- * Auto Clip Tool - STABLE VERSION
- * Uses unified job polling from api.js
+ * Auto Clip Tool - v1.0 STABLE (URL-only)
+ * Uploads temporarily disabled for stabilization
  */
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   Scissors, AlertCircle, Download, CheckCircle, 
-  Loader2, Upload, Link as LinkIcon, X, Video
+  Loader2, Video, AlertTriangle, Link as LinkIcon
 } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Progress } from '../../ui/progress';
 import { Slider } from '../../ui/slider';
-import api, { pollJob, getOutputUrl, toolsAPI, videosAPI, ingestAPI, isYouTubeUrl } from '../../../services/api';
+import { pollJob, getOutputUrl, toolsAPI, isYouTubeUrl, ingestAPI } from '../../../services/api';
 
 const AutoClipTool = () => {
-  // Input state
-  const [inputMethod, setInputMethod] = useState('url');
+  // Input state (URL-only for v1.0)
   const [videoUrl, setVideoUrl] = useState('');
-  const [videoFile, setVideoFile] = useState(null);
-  const [isUploading, setIsUploading] = useState(false);
+  const [isIngesting, setIsIngesting] = useState(false);
   
   // Settings
   const [numClips, setNumClips] = useState(3);
@@ -34,7 +32,6 @@ const AutoClipTool = () => {
   // Result state
   const [clips, setClips] = useState([]);
   
-  const fileInputRef = useRef(null);
   const stopPollingRef = useRef(null);
 
   // Cleanup polling on unmount
@@ -46,27 +43,9 @@ const AutoClipTool = () => {
     };
   }, []);
 
-  const handleFileUpload = async (file) => {
-    setIsUploading(true);
-    setVideoFile(file);
-    setError('');
-
-    try {
-      const response = await videosAPI.upload(file);
-      setVideoUrl(response.url);
-      setIsUploading(false);
-    } catch (err) {
-      setError(`Upload failed: ${err.message}`);
-      setIsUploading(false);
-      setVideoFile(null);
-    }
-  };
-
   const canGenerate = () => {
-    const hasVideo = inputMethod === 'upload' 
-      ? videoFile && videoUrl 
-      : videoUrl.trim().length > 0;
-    return hasVideo && !isProcessing && !isUploading;
+    const hasVideo = videoUrl.trim().length > 0;
+    return hasVideo && !isProcessing && !isIngesting;
   };
 
   const handleGenerate = async () => {
@@ -82,10 +61,15 @@ const AutoClipTool = () => {
       let finalVideoUrl = videoUrl;
       
       // Handle YouTube URLs
-      if (inputMethod === 'url' && isYouTubeUrl(videoUrl)) {
+      if (isYouTubeUrl(videoUrl)) {
         setStatusMessage('Downloading YouTube video...');
-        const ingestResponse = await ingestAPI.youtube(videoUrl);
-        finalVideoUrl = ingestResponse.media_url;
+        setIsIngesting(true);
+        try {
+          const ingestResponse = await ingestAPI.youtube(videoUrl);
+          finalVideoUrl = ingestResponse.media_url;
+        } finally {
+          setIsIngesting(false);
+        }
       }
       
       setStatusMessage('Starting clip extraction...');
@@ -141,7 +125,6 @@ const AutoClipTool = () => {
       stopPollingRef.current();
     }
     setVideoUrl('');
-    setVideoFile(null);
     setClips([]);
     setError('');
     setProgress(0);
@@ -158,6 +141,17 @@ const AutoClipTool = () => {
         <div>
           <h2 className="text-xl font-semibold text-white">Auto Clip</h2>
           <p className="text-gray-400 text-sm">Extract best moments from your video</p>
+        </div>
+      </div>
+
+      {/* v1.0 Stabilization Banner */}
+      <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 flex items-start gap-3">
+        <AlertTriangle className="w-5 h-5 text-yellow-400 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-yellow-400 font-medium text-sm">v1.0 Stabilization Mode</p>
+          <p className="text-gray-400 text-sm">
+            Uploads are temporarily disabled. Please use direct MP4/MOV URLs or YouTube links.
+          </p>
         </div>
       </div>
 
@@ -223,86 +217,22 @@ const AutoClipTool = () => {
       {/* Input Form */}
       {!isProcessing && clips.length === 0 && (
         <div className="space-y-6">
-          {/* Video Input */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-gray-300">Video Source</label>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setInputMethod('url')}
-                  className={`px-3 py-1 text-xs rounded ${
-                    inputMethod === 'url' 
-                      ? 'bg-green-600 text-white' 
-                      : 'bg-gray-700 text-gray-400 hover:text-white'
-                  }`}
-                >
-                  <LinkIcon className="w-3 h-3 inline mr-1" />
-                  URL
-                </button>
-                <button
-                  onClick={() => setInputMethod('upload')}
-                  className={`px-3 py-1 text-xs rounded ${
-                    inputMethod === 'upload' 
-                      ? 'bg-green-600 text-white' 
-                      : 'bg-gray-700 text-gray-400 hover:text-white'
-                  }`}
-                >
-                  <Upload className="w-3 h-3 inline mr-1" />
-                  Upload
-                </button>
-              </div>
-            </div>
-
-            {inputMethod === 'url' ? (
-              <Input
-                value={videoUrl}
-                onChange={(e) => setVideoUrl(e.target.value)}
-                placeholder="Enter video URL (MP4, MOV, or YouTube)"
-                className="bg-gray-800/50 border-gray-700"
-              />
-            ) : (
-              <div>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={(e) => {
-                    const f = e.target.files[0];
-                    if (f) handleFileUpload(f);
-                  }}
-                  accept="video/*"
-                  className="hidden"
-                />
-                {videoFile ? (
-                  <div className="flex items-center gap-2 bg-gray-800/50 rounded-lg p-3 border border-gray-700">
-                    <CheckCircle className="w-4 h-4 text-green-400" />
-                    <span className="text-sm text-gray-300 truncate flex-1">{videoFile.name}</span>
-                    <button
-                      onClick={() => {
-                        setVideoFile(null);
-                        setVideoUrl('');
-                      }}
-                      className="text-gray-500 hover:text-white"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isUploading}
-                    className="w-full p-4 border-2 border-dashed border-gray-700 rounded-lg hover:border-green-500 transition-colors text-gray-400 hover:text-white"
-                  >
-                    {isUploading ? (
-                      <Loader2 className="w-5 h-5 animate-spin mx-auto" />
-                    ) : (
-                      <>
-                        <Upload className="w-5 h-5 mx-auto mb-2" />
-                        <span className="text-sm">Click to upload video</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
+          {/* Video URL Input */}
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-300">
+              <LinkIcon className="w-4 h-4" />
+              Video URL
+            </label>
+            <Input
+              value={videoUrl}
+              onChange={(e) => setVideoUrl(e.target.value)}
+              placeholder="Enter video URL (MP4, MOV, or YouTube)"
+              className="bg-gray-800/50 border-gray-700"
+            />
+            {isYouTubeUrl(videoUrl) && (
+              <p className="text-yellow-400 text-xs">
+                ⚠️ YouTube downloads may be limited on some servers
+              </p>
             )}
           </div>
 
