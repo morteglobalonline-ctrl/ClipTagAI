@@ -1,6 +1,7 @@
 """Job Service for ClipTagAI Background Processing"""
 import asyncio
 import random
+import uuid
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -108,7 +109,7 @@ class JobService:
         )
     
     async def _process_job(self, job_id: str):
-        """Process a job (mocked implementation)"""
+        """Process a job - routes to appropriate handler"""
         job = await self.get_job(job_id)
         if not job:
             return
@@ -124,15 +125,12 @@ class JobService:
         )
         
         try:
-            # Simulate processing with progress updates
-            for i in range(1, 11):
-                await asyncio.sleep(0.5)  # Simulate work
-                progress = i * 10
-                await self.update_job_status(job_id, JobStatus.RUNNING, progress=progress)
-                await self.add_job_log(job_id, f'Processing: {progress}% complete')
-            
-            # Generate mocked output based on job type
-            output_data = self._generate_mocked_output(job)
+            # Route to specific handler based on job type
+            if job.job_type == JobType.SPLIT_SCREEN:
+                output_data = await self._process_split_screen(job)
+            else:
+                # Use mocked processing for other job types
+                output_data = await self._process_mocked(job)
             
             # Mark as completed
             await self.update_job_status(
@@ -168,6 +166,110 @@ class JobService:
                 {'id': job.project_id},
                 {'$set': {'status': ProjectStatus.FAILED.value, 'updated_at': datetime.utcnow()}}
             )
+    
+    async def _process_split_screen(self, job: Job) -> Dict[str, Any]:
+        """
+        REAL Split Screen Processing using ffmpeg
+        Downloads videos, renders split screen, returns real file URL
+        """
+        from services.video_processor import video_processor
+        
+        job_id = job.id
+        input_data = job.input_data
+        
+        # Get video URLs
+        video_a_url = input_data.get('top_video_url') or input_data.get('videoA_url')
+        video_b_url = input_data.get('bottom_video_url') or input_data.get('videoB_url')
+        layout = input_data.get('layout', 'top_bottom')
+        
+        if not video_a_url or not video_b_url:
+            raise ValueError("Both video URLs are required")
+        
+        # Progress callback
+        async def update_progress(progress: int, message: str):
+            await self.update_job_status(job_id, JobStatus.RUNNING, progress=progress)
+            await self.add_job_log(job_id, message)
+        
+        await update_progress(5, f"Starting split screen render ({layout})")
+        
+        # Generate unique filenames
+        unique_id = str(uuid.uuid4())[:8]
+        video_a_file = f"input_a_{unique_id}.mp4"
+        video_b_file = f"input_b_{unique_id}.mp4"
+        output_file = f"split_{unique_id}.mp4"
+        
+        video_a_path = None
+        video_b_path = None
+        
+        try:
+            # Download Video A
+            await update_progress(10, "Downloading top video...")
+            success, video_a_path, error = await video_processor.download_video(video_a_url, video_a_file)
+            if not success:
+                raise ValueError(f"Failed to download top video: {error}")
+            
+            await update_progress(30, "Downloading bottom video...")
+            success, video_b_path, error = await video_processor.download_video(video_b_url, video_b_file)
+            if not success:
+                raise ValueError(f"Failed to download bottom video: {error}")
+            
+            await update_progress(50, "Rendering split screen video...")
+            
+            # Render split screen
+            success, output_path, error = await video_processor.render_split_screen(
+                video_a_path,
+                video_b_path,
+                output_file,
+                layout=layout,
+                progress_callback=update_progress
+            )
+            
+            if not success:
+                raise ValueError(f"Render failed: {error}")
+            
+            await update_progress(95, "Finalizing output...")
+            
+            # Get output URL
+            output_url = video_processor.get_output_url(output_file)
+            
+            # Get file info
+            import os
+            file_size = os.path.getsize(output_path) if os.path.exists(output_path) else 0
+            
+            # Get duration from ffprobe
+            video_info = await video_processor.get_video_info(output_path)
+            duration = 0
+            if video_info and 'format' in video_info:
+                duration = float(video_info['format'].get('duration', 0))
+            
+            return {
+                'video_url': output_url,
+                'download_url': output_url,
+                'file_path': output_path,
+                'file_size': file_size,
+                'duration': round(duration, 2),
+                'layout': layout,
+                'format': 'mp4',
+                'resolution': '1080x1920',
+                'rendered': True
+            }
+            
+        finally:
+            # Cleanup input files (keep output)
+            video_processor.cleanup_temp_files(video_a_path, video_b_path)
+    
+    async def _process_mocked(self, job: Job) -> Dict[str, Any]:
+        """Mocked processing for other job types"""
+        job_id = job.id
+        
+        # Simulate processing with progress updates
+        for i in range(1, 11):
+            await asyncio.sleep(0.5)  # Simulate work
+            progress = i * 10
+            await self.update_job_status(job_id, JobStatus.RUNNING, progress=progress)
+            await self.add_job_log(job_id, f'Processing: {progress}% complete')
+        
+        return self._generate_mocked_output(job)
     
     def _generate_mocked_output(self, job: Job) -> Dict[str, Any]:
         """Generate mocked output based on job type"""
