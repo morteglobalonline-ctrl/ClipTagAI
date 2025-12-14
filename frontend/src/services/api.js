@@ -441,18 +441,14 @@ export const isAuthenticated = () => {
 
 /**
  * Tool Status - which tools are active
- * 
- * STABILIZATION MODE:
- * - Only Split Screen and Voiceover are ACTIVE
- * - Auto Clip and Transcription are DISABLED for stabilization
  */
 export const TOOL_STATUS = {
   SPLIT_SCREEN_TOP_BOTTOM: 'active',
   SPLIT_SCREEN_LEFT_RIGHT: 'coming_soon',
   SPLIT_SCREEN_PIP: 'coming_soon',
   VOICEOVER: 'active',
-  AUTO_CLIP: 'disabled', // Temporarily disabled for stabilization
-  TRANSCRIPTION: 'disabled', // Temporarily disabled for stabilization
+  AUTO_CLIP: 'active',
+  TRANSCRIPTION: 'active',
   TEXT_STORY: 'coming_soon',
   FACELESS: 'coming_soon',
   AI_IMAGES: 'coming_soon',
