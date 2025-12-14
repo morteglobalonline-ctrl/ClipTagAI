@@ -260,6 +260,78 @@ class JobService:
             # Cleanup input files (keep output)
             video_processor.cleanup_temp_files(video_a_path, video_b_path)
     
+    async def _process_auto_clip(self, job: Job) -> Dict[str, Any]:
+        """
+        REAL Auto Clip Processing using ffmpeg
+        Downloads video, extracts clips at evenly spaced intervals, returns real file URLs
+        """
+        from services.video_processor import video_processor
+        
+        job_id = job.id
+        input_data = job.input_data
+        
+        # Get parameters
+        video_url = input_data.get('video_url')
+        num_clips = input_data.get('num_clips', 5)
+        clip_duration_min = input_data.get('clip_duration_min', 10)
+        clip_duration_max = input_data.get('clip_duration_max', 30)
+        
+        if not video_url:
+            raise ValueError("Video URL is required")
+        
+        # Progress callback
+        async def update_progress(progress: int, message: str):
+            await self.update_job_status(job_id, JobStatus.RUNNING, progress=progress)
+            await self.add_job_log(job_id, message)
+        
+        await update_progress(5, f"Starting auto clip generation ({num_clips} clips)")
+        
+        # Generate unique filename for source video
+        unique_id = str(uuid.uuid4())[:8]
+        source_file = f"source_{unique_id}.mp4"
+        source_path = None
+        
+        try:
+            # Download source video
+            await update_progress(10, "Downloading source video...")
+            success, source_path, error = await video_processor.download_video(video_url, source_file)
+            if not success:
+                raise ValueError(f"Failed to download video: {error}")
+            
+            await update_progress(20, "Analyzing video...")
+            
+            # Generate clips
+            success, clips, error = await video_processor.generate_auto_clips(
+                source_path,
+                num_clips,
+                clip_duration_min,
+                clip_duration_max,
+                progress_callback=update_progress
+            )
+            
+            if not success:
+                raise ValueError(f"Clip generation failed: {error}")
+            
+            await update_progress(98, "Finalizing output...")
+            
+            # Get source video info
+            video_info = await video_processor.get_video_info(source_path)
+            source_duration = 0
+            if video_info and 'format' in video_info:
+                source_duration = float(video_info['format'].get('duration', 0))
+            
+            return {
+                'clips': clips,
+                'total_clips': len(clips),
+                'source_duration': round(source_duration, 2),
+                'clip_duration_range': f"{clip_duration_min}-{clip_duration_max}s",
+                'status': 'completed'
+            }
+            
+        finally:
+            # Cleanup source file (keep output clips)
+            video_processor.cleanup_temp_files(source_path)
+    
     async def _process_mocked(self, job: Job) -> Dict[str, Any]:
         """Mocked processing for other job types"""
         job_id = job.id
