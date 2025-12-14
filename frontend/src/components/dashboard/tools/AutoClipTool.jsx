@@ -80,19 +80,29 @@ const AutoClipTool = () => {
   const pollJobStatus = async (jobId) => {
     try {
       const response = await api.get(`/jobs/${jobId}/status`);
-      const { status, progress: jobProgress, output_data, error_message } = response.data;
+      const { status, progress: jobProgress, error_message } = response.data;
       
       setProgress(jobProgress || 0);
       
-      if (status === 'running') {
+      if (status === 'running' || status === 'queued') {
         setStatusMessage(`Processing clips... ${jobProgress || 0}%`);
       } else if (status === 'completed') {
         clearInterval(pollIntervalRef.current);
-        setIsProcessing(false);
         setStatusMessage('Clips generated successfully!');
-        if (output_data && output_data.clips) {
-          setClips(output_data.clips);
+        
+        // Fetch full job details to get output_data
+        try {
+          const fullJobResponse = await api.get(`/jobs/${jobId}`);
+          const output_data = fullJobResponse.data.output_data;
+          
+          if (output_data && output_data.clips) {
+            setClips(output_data.clips);
+          }
+        } catch (detailsError) {
+          console.error('Error fetching job details:', detailsError);
         }
+        
+        setIsProcessing(false);
       } else if (status === 'failed') {
         clearInterval(pollIntervalRef.current);
         setIsProcessing(false);
