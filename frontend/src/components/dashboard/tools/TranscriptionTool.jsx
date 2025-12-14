@@ -100,8 +100,8 @@ const TranscriptionTool = () => {
         <div>
           <p className="text-white font-medium">How it will work</p>
           <p className="text-gray-400 text-sm">
-            Once enabled, our AI will analyze your video's audio and generate accurate 
-            transcripts with timestamps. You'll be able to export as SRT, VTT, or plain text.
+            Once enabled, our AI will analyze your video audio and generate accurate 
+            transcripts with timestamps. You will be able to export as SRT, VTT, or plain text.
           </p>
         </div>
       </div>

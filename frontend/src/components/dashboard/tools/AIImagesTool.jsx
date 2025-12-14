@@ -99,7 +99,7 @@ const AIImagesTool = () => {
         <div>
           <p className="text-white font-medium">How it will work</p>
           <p className="text-gray-400 text-sm">
-            Once enabled, you'll describe your desired image and our AI will generate 
+            Once enabled, you will describe your desired image and our AI will generate 
             stunning visuals in seconds. Choose from multiple styles and generate 
             variations to find the perfect image for your videos.
           </p>

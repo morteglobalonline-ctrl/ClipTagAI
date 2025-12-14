@@ -99,7 +99,7 @@ const VideoRankingTool = () => {
         <div>
           <p className="text-white font-medium">How it will work</p>
           <p className="text-gray-400 text-sm">
-            Once enabled, you'll connect your YouTube, TikTok, and Instagram accounts 
+            Once enabled, you will connect your YouTube, TikTok, and Instagram accounts 
             to see real-time analytics. Track views, engagement, and identify your 
             top-performing content across all platforms.
           </p>

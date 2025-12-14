@@ -76,7 +76,7 @@ const EditVideoTool = () => {
         <div>
           <p className="text-white font-medium">How it will work</p>
           <p className="text-gray-400 text-sm">
-            Once enabled, you'll have access to a full-featured video editor right 
+            Once enabled, you will have access to a full-featured video editor right 
             in your browser. Cut, trim, add text overlays, background music, and 
             export in multiple formats and qualities.
           </p>

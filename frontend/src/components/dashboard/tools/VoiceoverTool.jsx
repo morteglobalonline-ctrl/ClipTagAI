@@ -119,7 +119,7 @@ const VoiceoverTool = () => {
         <div>
           <p className="text-white font-medium">How it will work</p>
           <p className="text-gray-400 text-sm">
-            Once enabled, you'll be able to convert any text to natural-sounding speech 
+            Once enabled, you will be able to convert any text to natural-sounding speech 
             using AI voices. Choose from multiple voices, accents, and adjust speed to 
             create the perfect voiceover for your videos.
           </p>

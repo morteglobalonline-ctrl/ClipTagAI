@@ -149,7 +149,7 @@ const TextStoryTool = () => {
         <div>
           <p className="text-white font-medium">How it will work</p>
           <p className="text-gray-400 text-sm">
-            Once enabled, you'll paste your script and our AI will automatically generate 
+            Once enabled, you will paste your script and our AI will automatically generate 
             a complete video with voiceover narration, background visuals, and music. 
             Perfect for creating Reddit stories, motivational content, and more.
           </p>

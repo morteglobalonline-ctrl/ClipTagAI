@@ -302,7 +302,7 @@ const SplitScreenTool = () => {
           {!isLayoutAvailable && (
             <div className="flex items-center gap-2 text-yellow-400 text-sm">
               <AlertCircle className="w-4 h-4" />
-              <span>Selected layout is coming soon. Only "Top / Bottom" is available now.</span>
+              <span>Selected layout is coming soon. Only Top / Bottom is available now.</span>
             </div>
           )}
           <Button 
