@@ -144,7 +144,7 @@ const request = async (endpoint, options = {}) => {
   console.log(`[API] Body (truncated): ${bodyText.substring(0, 150)}`);
   
   // ============================================================
-  // STEP 3: PARSE JSON - From stored string, not from response
+  // STEP 4: PARSE JSON - From stored string, not from response
   // ============================================================
   let data;
   try {
