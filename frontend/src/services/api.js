@@ -427,4 +427,20 @@ export default {
   isYouTubeUrl,
   isAuthenticated,
   TOOL_STATUS,
+  // Convenience methods for direct API calls
+  post: async (endpoint, data, options = {}) => {
+    return apiRequest(endpoint, {
+      method: 'POST',
+      body: options.headers?.['Content-Type'] === 'multipart/form-data' 
+        ? data 
+        : JSON.stringify(data),
+      ...options,
+    });
+  },
+  get: async (endpoint, options = {}) => {
+    return apiRequest(endpoint, {
+      method: 'GET',
+      ...options,
+    });
+  },
 };
