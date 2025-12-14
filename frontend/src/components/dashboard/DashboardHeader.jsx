@@ -1,9 +1,25 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import { Bell, Search, User } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 
-const DashboardHeader = ({ title = 'Dashboard' }) => {
+const routeTitles = {
+  '/dashboard': 'Dashboard',
+  '/dashboard/auto-clip': 'Generate Clips with AI',
+  '/dashboard/split-screen': 'Split Screen',
+  '/dashboard/text-story': 'Create Text Story',
+  '/dashboard/faceless': 'Create Story Videos',
+  '/dashboard/voiceover': 'AI Voiceover',
+  '/dashboard/transcription': 'Video Transcription',
+  '/dashboard/ai-images': 'Create Images with AI',
+  '/dashboard/video-ranking': 'Video Ranking',
+  '/dashboard/edit-video': 'Edit a Video',
+};
+
+const DashboardHeader = () => {
+  const location = useLocation();
+  const title = routeTitles[location.pathname] || 'Dashboard';
   return (
     <header className="h-16 border-b border-white/5 bg-[#0a0a0b]/80 backdrop-blur-xl flex items-center justify-between px-6">
       <h1 className="text-xl font-semibold text-white">{title}</h1>
