@@ -68,11 +68,11 @@ const TranscriptionTool = () => {
   const pollJobStatus = async (jobId) => {
     try {
       const response = await api.get(`/jobs/${jobId}/status`);
-      const { status, progress: jobProgress, output_data, error_message } = response.data;
+      const { status, progress: jobProgress, error_message } = response.data;
       
       setProgress(jobProgress || 0);
       
-      if (status === 'running') {
+      if (status === 'running' || status === 'queued') {
         if (jobProgress < 20) {
           setStatusMessage('Downloading video...');
         } else if (jobProgress < 30) {
@@ -84,11 +84,21 @@ const TranscriptionTool = () => {
         }
       } else if (status === 'completed') {
         clearInterval(pollIntervalRef.current);
-        setIsProcessing(false);
         setStatusMessage('Transcription complete!');
-        if (output_data) {
-          setResult(output_data);
+        
+        // Fetch full job details to get output_data
+        try {
+          const fullJobResponse = await api.get(`/jobs/${jobId}`);
+          const output_data = fullJobResponse.data.output_data;
+          
+          if (output_data) {
+            setResult(output_data);
+          }
+        } catch (detailsError) {
+          console.error('Error fetching job details:', detailsError);
         }
+        
+        setIsProcessing(false);
       } else if (status === 'failed') {
         clearInterval(pollIntervalRef.current);
         setIsProcessing(false);
