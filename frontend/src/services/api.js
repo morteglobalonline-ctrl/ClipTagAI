@@ -1,12 +1,13 @@
 /**
  * ClipTagAI API Service
- * ARCHITECTURE RESET v2 - Single Source of Truth
+ * HARD RESET v3.0 - BULLETPROOF RESPONSE HANDLING
  * 
- * RULES:
- * 1. Every response body is read EXACTLY ONCE
- * 2. Only GET /jobs/{id} is used for job polling (not /status)
- * 3. ONE safe request helper
- * 4. ONE unified job polling utility
+ * IRON RULES:
+ * 1. fetch() is called EXACTLY ONCE per request
+ * 2. response.text() is called EXACTLY ONCE per response  
+ * 3. response.json() is NEVER called ANYWHERE
+ * 4. All JSON parsing goes through JSON.parse(textString)
+ * 5. Error handling uses the SAME text string, never re-reads
  */
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || '';
@@ -54,93 +55,106 @@ export const setUser = (user) => {
 };
 
 /**
+ * ============================================================
  * CORE REQUEST HELPER - THE ONLY WAY TO MAKE API CALLS
+ * ============================================================
  * 
- * CRITICAL: Response body is read EXACTLY ONCE using text()
- * JSON is parsed from the text string, NOT using response.json()
+ * THIS FUNCTION GUARANTEES:
+ * - fetch() called once
+ * - response body read once via text()
+ * - JSON parsed from string, not from response
+ * - Errors use the same string, no re-read
  */
 const request = async (endpoint, options = {}) => {
   const token = getToken();
   const isFormData = options.body instanceof FormData;
   const method = options.method || 'GET';
   
+  // Build headers - simple object, no spreading of unknown properties
   const headers = {};
   
-  // Set Content-Type only for non-FormData requests
   if (!isFormData) {
     headers['Content-Type'] = 'application/json';
   }
   
-  // Add auth token if present
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
   
-  // Merge with custom headers
-  Object.assign(headers, options.headers || {});
+  // Merge custom headers if provided
+  if (options.headers) {
+    Object.assign(headers, options.headers);
+  }
   
-  // Build fetch options explicitly - DO NOT spread options to avoid any hidden properties
+  // Build fetch options explicitly
   const fetchOptions = {
     method,
     headers,
   };
   
-  // Only add body for non-GET requests
+  // Add body for non-GET requests
   if (options.body !== undefined && method !== 'GET') {
     fetchOptions.body = options.body;
   }
   
-  // DEBUG: Log request
-  console.log(`[API ${method}] ${endpoint} - starting`);
+  console.log(`[API] ${method} ${endpoint}`);
   
+  // ============================================================
+  // STEP 1: FETCH - Called exactly once
+  // ============================================================
   let response;
   try {
     response = await fetch(`${API_URL}${endpoint}`, fetchOptions);
   } catch (networkError) {
-    console.error(`[API ${method}] ${endpoint} - NETWORK ERROR:`, networkError.message);
+    console.error(`[API] Network error: ${networkError.message}`);
     const error = new Error(`Network error: ${networkError.message}`);
     error.status = 0;
     throw error;
   }
   
-  // DEBUG: Log response status
-  console.log(`[API ${method}] ${endpoint} - status: ${response.status}`);
+  console.log(`[API] ${method} ${endpoint} -> ${response.status}`);
   
   // Handle 401 - clear auth
   if (response.status === 401) {
     clearAuth();
   }
   
-  // CRITICAL: Read response body EXACTLY ONCE as text
-  let responseText;
+  // ============================================================
+  // STEP 2: READ BODY - Called exactly once, stored in variable
+  // ============================================================
+  let bodyText;
   try {
-    responseText = await response.text();
+    bodyText = await response.text();
   } catch (readError) {
-    console.error(`[API ${method}] ${endpoint} - BODY READ ERROR:`, readError.message);
-    const error = new Error(`Failed to read response body: ${readError.message}`);
+    console.error(`[API] Body read error: ${readError.message}`);
+    const error = new Error(`Failed to read response: ${readError.message}`);
     error.status = response.status;
     throw error;
   }
   
-  // DEBUG: Log first 200 chars of response body
-  console.log(`[API ${method}] ${endpoint} - body: ${responseText.substring(0, 200)}`);
+  // Log truncated body for debugging
+  console.log(`[API] Body (truncated): ${bodyText.substring(0, 150)}`);
   
-  // Parse JSON from text string
+  // ============================================================
+  // STEP 3: PARSE JSON - From stored string, not from response
+  // ============================================================
   let data;
   try {
-    data = JSON.parse(responseText);
+    data = JSON.parse(bodyText);
   } catch (parseError) {
-    console.error(`[API ${method}] ${endpoint} - JSON PARSE ERROR:`, parseError.message);
-    const error = new Error(`Invalid JSON. Raw: ${responseText.substring(0, 300)}`);
+    console.error(`[API] JSON parse error: ${parseError.message}`);
+    const error = new Error(`Invalid JSON response: ${bodyText.substring(0, 200)}`);
     error.status = response.status;
-    error.rawResponse = responseText;
+    error.rawBody = bodyText;
     throw error;
   }
   
-  // Handle non-OK responses
+  // ============================================================
+  // STEP 4: HANDLE ERRORS - Uses parsed data, no re-reading
+  // ============================================================
   if (!response.ok) {
-    const errorMsg = data.detail || data.message || `Request failed: ${response.status}`;
-    console.error(`[API ${method}] ${endpoint} - API ERROR:`, errorMsg);
+    const errorMsg = data.detail || data.message || `Request failed with status ${response.status}`;
+    console.error(`[API] Error response: ${errorMsg}`);
     const error = new Error(errorMsg);
     error.status = response.status;
     error.data = data;
@@ -300,24 +314,13 @@ export const toolsAPI = {
 };
 
 /**
- * Jobs API - SINGLE SOURCE OF TRUTH
- * 
- * v1.0 Flow:
- * 1. Poll /jobs/{id}/status for lightweight status checks
- * 2. When completed, fetch /jobs/{id} for full output_data
+ * Jobs API
  */
 export const jobsAPI = {
-  /**
-   * Get job status (lightweight - for polling)
-   */
   getStatus: async (jobId) => {
     return request(`/jobs/${jobId}/status`);
   },
   
-  /**
-   * Get full job details including output_data
-   * Call this only when status is 'completed'
-   */
   get: async (jobId) => {
     return request(`/jobs/${jobId}`);
   },
@@ -354,49 +357,70 @@ export const ingestAPI = {
 };
 
 /**
- * UNIFIED JOB POLLING UTILITY
+ * ============================================================
+ * BULLETPROOF JOB POLLING UTILITY
+ * ============================================================
  * 
- * v1.0 Flow:
- * 1. Poll GET /jobs/{id}/status for lightweight status
- * 2. When status === 'completed', fetch GET /jobs/{id} for output_data
- * 3. Call onUpdate with full job data
- * 
- * @param {string} jobId - The job ID to poll
- * @param {function} onUpdate - Callback for status updates: (job) => void
- * @param {object} options - Polling options
- * @returns {function} cleanup function to stop polling
+ * GUARANTEES:
+ * - Only ONE poll request can be in-flight at a time
+ * - Each poll creates a FRESH request (no shared response objects)
+ * - Cleanup stops all future polls
+ * - No race conditions possible
  */
 export const pollJob = (jobId, onUpdate, options = {}) => {
   const {
-    intervalMs = 1500,
+    intervalMs = 2000,
     maxAttempts = 120,
   } = options;
   
   let attempts = 0;
   let stopped = false;
   let timeoutId = null;
-  let isPolling = false; // Mutex to prevent concurrent polls
+  let requestInFlight = false;
   
-  const poll = async () => {
-    // Prevent concurrent polling
-    if (stopped || isPolling) return;
-    isPolling = true;
+  console.log(`[POLL] Starting poll for job ${jobId}`);
+  
+  const executePoll = async () => {
+    // Guard 1: Already stopped
+    if (stopped) {
+      console.log(`[POLL] ${jobId} - stopped, skipping`);
+      return;
+    }
+    
+    // Guard 2: Request already in flight - wait for next cycle
+    if (requestInFlight) {
+      console.log(`[POLL] ${jobId} - request in flight, scheduling next`);
+      if (!stopped) {
+        timeoutId = setTimeout(executePoll, intervalMs);
+      }
+      return;
+    }
+    
+    // Mark request as in-flight
+    requestInFlight = true;
+    attempts++;
+    
+    console.log(`[POLL] ${jobId} - attempt ${attempts}/${maxAttempts}`);
     
     try {
-      // Step 1: Poll /jobs/{id}/status for lightweight status check
-      const status = await jobsAPI.getStatus(jobId);
+      // Get status (this creates a fresh fetch/response)
+      const statusData = await jobsAPI.getStatus(jobId);
       
       // Check if stopped during request
       if (stopped) {
-        isPolling = false;
+        requestInFlight = false;
         return;
       }
       
-      // Check if completed - need to fetch full job details
-      if (status.status === 'completed') {
+      const status = statusData.status;
+      console.log(`[POLL] ${jobId} - status: ${status}`);
+      
+      // COMPLETED: Fetch full job data
+      if (status === 'completed') {
         stopped = true;
+        requestInFlight = false;
         
-        // Step 2: Fetch full job details with output_data
+        // Fresh request for full job data
         const fullJob = await jobsAPI.get(jobId);
         
         onUpdate({
@@ -404,40 +428,37 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
           progress: 100,
           output_data: fullJob.output_data || null,
           error: null,
-          completed_at: fullJob.completed_at,
         });
-        isPolling = false;
         return;
       }
       
-      // Check if failed
-      if (status.status === 'failed' || status.status === 'cancelled') {
+      // FAILED/CANCELLED: Stop polling
+      if (status === 'failed' || status === 'cancelled') {
         stopped = true;
+        requestInFlight = false;
+        
         onUpdate({
-          status: status.status,
-          progress: status.progress || 0,
+          status: status,
+          progress: statusData.progress || 0,
           output_data: null,
-          error: status.error_message || status.error || 'Job failed',
-          completed_at: status.completed_at,
+          error: statusData.error_message || statusData.error || 'Job failed',
         });
-        isPolling = false;
         return;
       }
       
-      // Still running - report progress
+      // STILL RUNNING: Update progress and schedule next poll
       onUpdate({
-        status: status.status,
-        progress: status.progress || 0,
+        status: status,
+        progress: statusData.progress || 0,
         output_data: null,
         error: null,
       });
       
-      // Continue polling
-      attempts++;
-      isPolling = false;
+      requestInFlight = false;
       
+      // Schedule next poll if not maxed out
       if (attempts < maxAttempts && !stopped) {
-        timeoutId = setTimeout(poll, intervalMs);
+        timeoutId = setTimeout(executePoll, intervalMs);
       } else if (!stopped) {
         stopped = true;
         onUpdate({
@@ -447,29 +468,33 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
           error: 'Job polling timed out',
         });
       }
+      
     } catch (err) {
-      // On error, report and stop
-      isPolling = false;
+      console.error(`[POLL] ${jobId} - error:`, err.message);
+      requestInFlight = false;
+      
       if (!stopped) {
         stopped = true;
         onUpdate({
           status: 'failed',
           progress: 0,
           output_data: null,
-          error: err.message || 'Failed to fetch job status',
+          error: err.message || 'Failed to check job status',
         });
       }
     }
   };
   
-  // Start polling immediately
-  poll();
+  // Start first poll immediately
+  executePoll();
   
   // Return cleanup function
   return () => {
+    console.log(`[POLL] ${jobId} - cleanup called`);
     stopped = true;
     if (timeoutId) {
       clearTimeout(timeoutId);
+      timeoutId = null;
     }
   };
 };
@@ -516,7 +541,7 @@ export const TOOL_STATUS = {
   WORKFLOWS: 'coming_soon',
 };
 
-// Default export for convenience
+// Default export
 export default {
   auth: authAPI,
   projects: projectsAPI,
