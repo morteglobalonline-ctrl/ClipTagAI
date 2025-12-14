@@ -473,45 +473,6 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
     }
   };
 };
-        error: null,
-      });
-      
-      // Continue polling
-      attempts++;
-      if (attempts < maxAttempts && !stopped) {
-        timeoutId = setTimeout(poll, intervalMs);
-      } else if (!stopped) {
-        stopped = true;
-        onUpdate({
-          status: 'failed',
-          progress: 0,
-          output_data: null,
-          error: 'Job polling timed out',
-        });
-      }
-    } catch (err) {
-      // On error, report and stop
-      stopped = true;
-      onUpdate({
-        status: 'failed',
-        progress: 0,
-        output_data: null,
-        error: err.message || 'Failed to fetch job status',
-      });
-    }
-  };
-  
-  // Start polling immediately
-  poll();
-  
-  // Return cleanup function
-  return () => {
-    stopped = true;
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-    }
-  };
-};
 
 /**
  * Get full URL for output files
