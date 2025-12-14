@@ -152,6 +152,7 @@ v1_router.include_router(projects_router)
 v1_router.include_router(videos_router)
 v1_router.include_router(tools_router)
 v1_router.include_router(jobs_router)
+v1_router.include_router(ingest_router)
 app.include_router(v1_router)
 
 
