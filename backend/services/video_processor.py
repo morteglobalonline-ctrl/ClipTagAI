@@ -152,12 +152,12 @@ class VideoProcessingService:
                 '-map', '[outv]',  # Map video output
                 '-map', '0:a?',     # Map audio from first input (optional)
                 '-c:v', 'libx264',  # H.264 video codec
-                '-preset', 'medium',
-                '-crf', '23',       # Quality (lower = better, 18-28 is good range)
+                '-preset', 'ultrafast',  # Fast encoding for quicker processing
+                '-crf', '28',       # Slightly lower quality for speed (18-28 is good range)
                 '-c:a', 'aac',      # AAC audio codec
                 '-b:a', '128k',     # Audio bitrate
                 '-movflags', '+faststart',  # Enable fast start for web playback
-                '-t', '120',        # Limit to 2 minutes max
+                '-t', '60',         # Limit to 1 minute max for faster processing
                 str(output_path)
             ]
             
