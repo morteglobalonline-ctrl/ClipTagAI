@@ -450,22 +450,6 @@ export const pollJob = (jobId, onUpdate, options = {}) => {
     }
   };
 };
-      });
-      stopped = true;
-    }
-  };
-  
-  // Start polling immediately
-  poll();
-  
-  // Return cleanup function
-  return () => {
-    stopped = true;
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-    }
-  };
-};
 
 /**
  * Get full URL for output files
