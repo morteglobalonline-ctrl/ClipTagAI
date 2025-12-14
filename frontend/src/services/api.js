@@ -79,15 +79,23 @@ const request = async (endpoint, options = {}) => {
   // Merge with custom headers
   Object.assign(headers, options.headers || {});
   
+  // Build fetch options explicitly - DO NOT spread options to avoid any hidden properties
+  const fetchOptions = {
+    method,
+    headers,
+  };
+  
+  // Only add body for non-GET requests
+  if (options.body !== undefined && method !== 'GET') {
+    fetchOptions.body = options.body;
+  }
+  
   // DEBUG: Log request
-  console.log(`[API ${method}] ${endpoint} - starting request`);
+  console.log(`[API ${method}] ${endpoint} - starting`);
   
   let response;
   try {
-    response = await fetch(`${API_URL}${endpoint}`, {
-      ...options,
-      headers,
-    });
+    response = await fetch(`${API_URL}${endpoint}`, fetchOptions);
   } catch (networkError) {
     console.error(`[API ${method}] ${endpoint} - NETWORK ERROR:`, networkError.message);
     const error = new Error(`Network error: ${networkError.message}`);
@@ -104,7 +112,6 @@ const request = async (endpoint, options = {}) => {
   }
   
   // CRITICAL: Read response body EXACTLY ONCE as text
-  // DO NOT call response.json() anywhere - we parse from text
   let responseText;
   try {
     responseText = await response.text();
@@ -116,15 +123,15 @@ const request = async (endpoint, options = {}) => {
   }
   
   // DEBUG: Log first 200 chars of response body
-  console.log(`[API ${method}] ${endpoint} - body (first 200): ${responseText.substring(0, 200)}`);
+  console.log(`[API ${method}] ${endpoint} - body: ${responseText.substring(0, 200)}`);
   
-  // Parse JSON from text string (NOT using response.json())
+  // Parse JSON from text string
   let data;
   try {
     data = JSON.parse(responseText);
   } catch (parseError) {
     console.error(`[API ${method}] ${endpoint} - JSON PARSE ERROR:`, parseError.message);
-    const error = new Error(`Invalid JSON response. Raw (first 300 chars): ${responseText.substring(0, 300)}`);
+    const error = new Error(`Invalid JSON. Raw: ${responseText.substring(0, 300)}`);
     error.status = response.status;
     error.rawResponse = responseText;
     throw error;
