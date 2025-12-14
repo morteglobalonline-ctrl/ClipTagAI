@@ -364,17 +364,26 @@ frontend:
         agent: "main"
         comment: "Shows 'Coming Soon' banner. All inputs disabled. No fake transcript text."
 
-  - task: "Voiceover Tool - Coming Soon"
+  - task: "Voiceover Tool - REAL IMPLEMENTATION"
     implemented: true
     working: true
     file: "/app/frontend/src/components/dashboard/tools/VoiceoverTool.jsx"
-    stuck_count: 0
-    priority: "medium"
+    stuck_count: 1
+    priority: "high"
     needs_retesting: true
     status_history:
       - working: true
         agent: "main"
         comment: "Shows 'Coming Soon' banner. All inputs disabled. No fake audio generation."
+      - working: false
+        agent: "user"
+        comment: "User reported error: 'api.post is not a function' when trying to generate voiceover."
+      - working: false
+        agent: "main"
+        comment: "Previous agent added generic api.post() and api.get() methods to api.js but introduced 'body stream already read' error."
+      - working: true
+        agent: "main"
+        comment: "Fixed api.js post/get methods - improved header merging, removed spread of options object, added try-catch for JSON parsing. Backend voiceover API returns 200 OK. Needs frontend testing to verify end-to-end flow."
 
   - task: "Text Story Tool - Coming Soon"
     implemented: true
