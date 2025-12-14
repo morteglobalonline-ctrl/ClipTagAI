@@ -437,7 +437,9 @@ metadata:
   run_ui: false
 
 test_plan:
-  current_focus: []
+  current_focus:
+    - "Split Screen Tool - Backend Integration"
+    - "AuthContext Integration"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -447,3 +449,5 @@ agent_communication:
     message: "ClipTagAI Backend v1 implementation complete. All core APIs implemented with mocked outputs. Please test: 1) Auth flow (register/login/me), 2) Projects CRUD, 3) Tools (auto-clip, split-screen, voiceover), 4) Job status polling. Credit system enforces limits. All outputs are mocked - ready for AI integration later."
   - agent: "main"
     message: "All 21 backend tests PASSED. Test coverage includes: Auth (7 tests), Projects (5 tests), Tools (3 tests), Jobs (3 tests), Credits (1 test), Health (2 tests). Backend is production-ready with mocked AI outputs."
+  - agent: "main"
+    message: "GLOBAL TOOL INTEGRATION PASS v1 COMPLETE. Changes: 1) AuthContext integrated into App.js, 2) Split Screen Tool now works end-to-end with real ffmpeg processing (Top/Bottom layout only), 3) All other tools (Auto Clip, Transcription, Voiceover, Text Story, Faceless, AI Images, Video Ranking, Edit Video) now show 'Coming Soon' banners with disabled inputs - NO fake outputs. Please test: a) Split Screen with sample video URLs, b) Verify all other tools show Coming Soon correctly."
