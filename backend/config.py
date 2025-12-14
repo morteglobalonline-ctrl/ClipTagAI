@@ -11,7 +11,7 @@ MONGO_URL = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
 DB_NAME = os.environ.get('DB_NAME', 'cliptekai_db')
 
 # JWT Settings
-JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'cliptagai-secret-key-change-in-production-2024')
+JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'cliptekai-secret-key-change-in-production-2024')
 JWT_ALGORITHM = 'HS256'
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
 
