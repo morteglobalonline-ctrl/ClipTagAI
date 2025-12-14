@@ -107,6 +107,56 @@ async def create_split_screen(
     )
 
 
+@router.post('/transcription', response_model=TranscriptionResponse)
+async def create_transcription(
+    request: TranscriptionRequest,
+    current_user: UserInDB = Depends(get_current_active_user),
+    job_service: JobService = Depends(get_job_service),
+    db = Depends(get_db)
+):
+    """
+    Transcribe video/audio to text with timestamps.
+    
+    Returns:
+        - Timestamped transcript segments
+        - SRT file for download
+        - Plain text file for download
+    
+    Limits:
+        - Max video duration: 10 minutes
+    """
+    # Validate URL
+    if not request.video_url:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Video URL is required"
+        )
+    
+    # Create project
+    project = Project(
+        user_id=current_user.id,
+        name=f'Transcription - {request.video_url[:40]}...',
+        type=ProjectType.TRANSCRIPTION,
+        input_data=request.dict()
+    )
+    await db.projects.insert_one(project.dict())
+    
+    # Create job
+    job = await job_service.create_job(
+        project_id=project.id,
+        user_id=current_user.id,
+        job_type=JobType.TRANSCRIPTION,
+        input_data=request.dict()
+    )
+    
+    return TranscriptionResponse(
+        project_id=project.id,
+        job_id=job.id,
+        status='queued',
+        message='Transcription job created. Processing will begin shortly.'
+    )
+
+
 @router.post('/text-story', response_model=TextStoryResponse)
 async def create_text_story(
     request: TextStoryRequest,
