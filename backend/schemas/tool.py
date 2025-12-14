@@ -1,0 +1,125 @@
+"""Tool Schemas for ClipTagAI"""
+from pydantic import BaseModel, Field
+from typing import Optional, List, Literal, Dict, Any
+
+# Auto Clip Tool
+class AutoClipRequest(BaseModel):
+    """Auto clip request"""
+    video_url: Optional[str] = None
+    video_id: Optional[str] = None
+    target_duration: int = Field(default=30, ge=15, le=60)  # seconds
+    num_clips: int = Field(default=5, ge=1, le=20)
+    ai_enhancement: bool = True
+    add_captions: bool = True
+    
+class AutoClipResponse(BaseModel):
+    """Auto clip response"""
+    project_id: str
+    job_id: str
+    status: str
+    message: str
+
+# Split Screen Tool
+class SplitScreenRequest(BaseModel):
+    """Split screen request"""
+    layout: Literal['top_bottom', 'left_right', 'picture_in_picture'] = 'top_bottom'
+    top_video_url: Optional[str] = None
+    top_video_id: Optional[str] = None
+    bottom_video_url: Optional[str] = None
+    bottom_video_id: Optional[str] = None
+    
+class SplitScreenResponse(BaseModel):
+    """Split screen response"""
+    project_id: str
+    job_id: str
+    status: str
+    message: str
+
+# Text Story Tool
+class TextStoryRequest(BaseModel):
+    """Text story request"""
+    script: str = Field(..., min_length=10, max_length=10000)
+    voice_id: str = 'emma'
+    background_video: str = 'minecraft'
+    music_track: Optional[str] = None
+    
+class TextStoryResponse(BaseModel):
+    """Text story response"""
+    project_id: str
+    job_id: str
+    status: str
+    message: str
+
+# Faceless Video Tool
+class FacelessVideoRequest(BaseModel):
+    """Faceless video request"""
+    script: str = Field(..., min_length=10, max_length=10000)
+    style: Literal['cinematic', 'cartoon', 'documentary', 'horror'] = 'cinematic'
+    voice_id: str = 'emma'
+    
+class FacelessVideoResponse(BaseModel):
+    """Faceless video response"""
+    project_id: str
+    job_id: str
+    status: str
+    message: str
+
+# Voiceover Tool
+class VoiceoverRequest(BaseModel):
+    """Voiceover request"""
+    text: str = Field(..., min_length=1, max_length=10000)
+    voice_id: str = 'emma'
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    
+class VoiceoverResponse(BaseModel):
+    """Voiceover response"""
+    project_id: str
+    job_id: str
+    status: str
+    message: str
+    estimated_duration: float  # in seconds
+
+# Transcription Tool
+class TranscriptionRequest(BaseModel):
+    """Transcription request"""
+    video_url: Optional[str] = None
+    video_id: Optional[str] = None
+    language: str = 'en'
+    include_timestamps: bool = True
+    
+class TranscriptionResponse(BaseModel):
+    """Transcription response"""
+    project_id: str
+    job_id: str
+    status: str
+    message: str
+
+# AI Images Tool
+class AIImageRequest(BaseModel):
+    """AI image generation request"""
+    prompt: str = Field(..., min_length=5, max_length=1000)
+    style: Literal['photorealistic', 'cartoon', 'anime', 'cinematic', 'digital_art', '3d_render'] = 'photorealistic'
+    num_images: int = Field(default=4, ge=1, le=8)
+    
+class AIImageResponse(BaseModel):
+    """AI image response"""
+    project_id: str
+    job_id: str
+    status: str
+    message: str
+
+# Export Tool
+class ExportRequest(BaseModel):
+    """Export request"""
+    project_id: str
+    format: Literal['mp4', 'mov', 'webm'] = 'mp4'
+    quality: Literal['720p', '1080p', '4k'] = '1080p'
+    platform: Optional[Literal['youtube', 'tiktok', 'instagram', 'facebook']] = None
+    
+class ExportResponse(BaseModel):
+    """Export response"""
+    project_id: str
+    job_id: str
+    status: str
+    message: str
+    credits_used: int
