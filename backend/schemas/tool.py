@@ -68,9 +68,9 @@ class FacelessVideoResponse(BaseModel):
 # Voiceover Tool
 class VoiceoverRequest(BaseModel):
     """Voiceover request"""
-    text: str = Field(..., min_length=1, max_length=10000)
-    voice_id: str = 'emma'
-    speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    text: str = Field(..., min_length=1, max_length=2000)
+    language: str = Field(default='en', description="Language code: en, tr, es, fr, de")
+    gender: str = Field(default='default', description="Voice gender: default, male, female")
     
 class VoiceoverResponse(BaseModel):
     """Voiceover response"""
@@ -78,7 +78,6 @@ class VoiceoverResponse(BaseModel):
     job_id: str
     status: str
     message: str
-    estimated_duration: float  # in seconds
 
 # Transcription Tool
 class TranscriptionRequest(BaseModel):
