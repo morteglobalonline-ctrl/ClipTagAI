@@ -131,6 +131,12 @@ app.include_router(api_router)
 if UPLOAD_DIR.exists():
     app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
+# Mount static files for video outputs
+from pathlib import Path
+OUTPUT_DIR = Path('/app/backend/outputs')
+OUTPUT_DIR.mkdir(exist_ok=True)
+app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
+
 
 # API v1 alias (for future versioning)
 v1_router = APIRouter(prefix="/api/v1")
