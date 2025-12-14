@@ -131,7 +131,7 @@ const Pricing = () => {
                       : 'bg-white/10 text-white hover:bg-white/20'
                   }`}
                 >
-                  Try ClipWayAI
+                  Try ClipTek AI
                 </Button>
               </Link>
             </div>
