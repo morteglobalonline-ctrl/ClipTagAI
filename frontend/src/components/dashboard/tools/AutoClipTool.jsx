@@ -1,6 +1,7 @@
 /**
  * Auto Clip Tool - REAL IMPLEMENTATION (v1)
  * Extracts clips from videos using ffmpeg
+ * Supports: Direct URLs, File Upload, YouTube URLs
  * AI captions/effects remain "Coming soon"
  */
 import React, { useState, useRef } from 'react';
@@ -18,9 +19,8 @@ const AutoClipTool = () => {
   const [inputMethod, setInputMethod] = useState('url');
   const [videoUrl, setVideoUrl] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
-  const [clipDuration, setClipDuration] = useState([30]); // Middle point, maps to 10-30s or 30-60s
+  const [clipDuration, setClipDuration] = useState([30]);
   const [selectedClips, setSelectedClips] = useState(5);
-  const [aiEnhancement, setAiEnhancement] = useState(false);
   
   // Processing state
   const [isProcessing, setIsProcessing] = useState(false);
@@ -32,6 +32,11 @@ const AutoClipTool = () => {
   
   const fileInputRef = useRef(null);
   const pollIntervalRef = useRef(null);
+
+  // Check if URL is YouTube
+  const isYouTubeUrl = (url) => {
+    return url.includes('youtube.com') || url.includes('youtu.be');
+  };
 
   // Map slider value to duration range
   const getDurationRange = () => {
@@ -80,7 +85,7 @@ const AutoClipTool = () => {
       setProgress(jobProgress || 0);
       
       if (status === 'running') {
-        setStatusMessage(`Processing... ${jobProgress || 0}%`);
+        setStatusMessage(`Processing clips... ${jobProgress || 0}%`);
       } else if (status === 'completed') {
         clearInterval(pollIntervalRef.current);
         setIsProcessing(false);
@@ -103,23 +108,47 @@ const AutoClipTool = () => {
     setError('');
     setClips([]);
     
-    // Validate input
     let finalVideoUrl = videoUrl;
     
+    // Handle URL input
     if (inputMethod === 'url') {
       if (!videoUrl.trim()) {
         setError('Please enter a video URL');
         return;
       }
       finalVideoUrl = videoUrl.trim();
-    } else if (inputMethod === 'upload') {
+      
+      // Check if it's a YouTube URL - need to ingest first
+      if (isYouTubeUrl(finalVideoUrl)) {
+        setIsProcessing(true);
+        setStatusMessage('Downloading YouTube video...');
+        setProgress(5);
+        
+        try {
+          const ingestResponse = await api.post('/ingest/youtube', {
+            url: finalVideoUrl
+          });
+          
+          finalVideoUrl = ingestResponse.data.media_url;
+          setStatusMessage(`Downloaded: ${ingestResponse.data.title}`);
+          setProgress(20);
+        } catch (err) {
+          const errorMsg = err.response?.data?.detail || err.message;
+          setError('YouTube download failed: ' + errorMsg);
+          setIsProcessing(false);
+          return;
+        }
+      }
+    } 
+    // Handle file upload
+    else if (inputMethod === 'upload') {
       if (!selectedFile) {
         setError('Please select a video file');
         return;
       }
-      // For file upload, we need to upload first
-      setStatusMessage('Uploading video...');
+      
       setIsProcessing(true);
+      setStatusMessage('Uploading video...');
       setProgress(5);
       
       try {
@@ -131,7 +160,7 @@ const AutoClipTool = () => {
         });
         
         finalVideoUrl = uploadResponse.data.url;
-        setProgress(15);
+        setProgress(20);
       } catch (err) {
         setError('Failed to upload video: ' + (err.response?.data?.detail || err.message));
         setIsProcessing(false);
@@ -145,7 +174,7 @@ const AutoClipTool = () => {
     // Start processing
     setIsProcessing(true);
     setStatusMessage('Creating auto-clip job...');
-    setProgress(10);
+    setProgress(25);
     
     try {
       const response = await api.post('/tools/auto-clip', {
@@ -160,6 +189,7 @@ const AutoClipTool = () => {
       const { job_id } = response.data;
       setJobId(job_id);
       setStatusMessage('Processing video...');
+      setProgress(30);
       
       // Start polling
       pollIntervalRef.current = setInterval(() => pollJobStatus(job_id), 2000);
@@ -184,10 +214,6 @@ const AutoClipTool = () => {
     setError('');
     setVideoUrl('');
     clearFile();
-  };
-
-  const isYouTubeUrl = (url) => {
-    return url.includes('youtube.com') || url.includes('youtu.be');
   };
 
   return (
@@ -313,7 +339,7 @@ const AutoClipTool = () => {
                   <div className="relative">
                     <Input
                       type="url"
-                      placeholder="https://example.com/video.mp4 or YouTube URL"
+                      placeholder="https://youtube.com/watch?v=... or direct video URL"
                       value={videoUrl}
                       onChange={(e) => setVideoUrl(e.target.value)}
                       className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 pr-10"
@@ -323,9 +349,9 @@ const AutoClipTool = () => {
                     )}
                   </div>
                   {isYouTubeUrl(videoUrl) && (
-                    <p className="text-yellow-400 text-xs mt-2 flex items-center gap-1">
-                      <AlertCircle className="w-3 h-3" />
-                      YouTube download is coming soon. Please use a direct video URL for now.
+                    <p className="text-green-400 text-xs mt-2 flex items-center gap-1">
+                      <CheckCircle className="w-3 h-3" />
+                      YouTube URL detected - will be downloaded automatically
                     </p>
                   )}
                 </div>
@@ -449,14 +475,13 @@ const AutoClipTool = () => {
           <div className="flex flex-col items-center gap-4">
             <Button
               onClick={handleGenerate}
-              disabled={isYouTubeUrl(videoUrl)}
-              className="bg-gradient-to-r from-purple-500 to-pink-500 text-white font-semibold px-12 py-6 text-lg rounded-xl flex items-center gap-2 hover:opacity-90 disabled:opacity-50"
+              className="bg-gradient-to-r from-purple-500 to-pink-500 text-white font-semibold px-12 py-6 text-lg rounded-xl flex items-center gap-2 hover:opacity-90"
             >
               <Scissors className="w-5 h-5" />
               Generate {selectedClips} Clips
             </Button>
             <p className="text-gray-500 text-sm">
-              Clips will be extracted at evenly spaced intervals
+              {isYouTubeUrl(videoUrl) ? 'YouTube video will be downloaded first' : 'Clips will be extracted at evenly spaced intervals'}
             </p>
           </div>
 
@@ -464,11 +489,11 @@ const AutoClipTool = () => {
           <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-start gap-3">
             <Clock className="w-5 h-5 text-purple-400 flex-shrink-0 mt-0.5" />
             <div>
-              <p className="text-white font-medium">How it works (v1)</p>
+              <p className="text-white font-medium">Supported Sources</p>
               <p className="text-gray-400 text-sm">
-                Upload a video or paste a direct URL. Our system will extract the specified number of clips 
-                at evenly distributed timestamps. Each clip will be within your selected duration range.
-                AI-powered viral scoring and enhancements are coming in a future update.
+                <strong>Direct URLs:</strong> MP4, MOV, WebM files<br />
+                <strong>YouTube:</strong> Any public video (max 20 minutes)<br />
+                <strong>File Upload:</strong> Videos up to 500MB
               </p>
             </div>
           </div>
