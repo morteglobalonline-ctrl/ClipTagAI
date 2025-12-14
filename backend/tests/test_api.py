@@ -241,8 +241,8 @@ class TestJobs:
     
     @pytest.mark.asyncio
     async def test_job_status(self):
-        # Wait for job to complete
-        await asyncio.sleep(6)
+        # Wait for job to complete (real video processing takes longer)
+        await asyncio.sleep(10)
         
         async with httpx.AsyncClient() as client:
             response = await client.get(
@@ -265,7 +265,9 @@ class TestJobs:
             data = response.json()
             assert "output_data" in data
             assert "logs" in data
+            # Auto clip returns clips array
             assert "clips" in data["output_data"]
+            assert len(data["output_data"]["clips"]) > 0
     
     @pytest.mark.asyncio
     async def test_list_jobs(self):
