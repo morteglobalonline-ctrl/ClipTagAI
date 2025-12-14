@@ -447,29 +447,46 @@ export default {
       headers['Authorization'] = `Bearer ${token}`;
     }
     
-    const response = await fetch(`${API_URL}${endpoint}`, {
-      method: 'POST',
-      headers,
-      body: isMultipart ? data : JSON.stringify(data),
-    });
+    console.log(`[API POST] ${endpoint}`, { hasToken: !!token, isMultipart });
+    
+    let response;
+    try {
+      response = await fetch(`${API_URL}${endpoint}`, {
+        method: 'POST',
+        headers,
+        body: isMultipart ? data : JSON.stringify(data),
+      });
+    } catch (fetchError) {
+      console.error(`[API POST] Network error for ${endpoint}:`, fetchError);
+      const error = new Error(`Network error: ${fetchError.message}`);
+      error.response = { data: null, status: 0 };
+      throw error;
+    }
+    
+    console.log(`[API POST] ${endpoint} response status:`, response.status);
     
     if (response.status === 401) {
       clearAuth();
     }
     
-    // Clone response before reading to avoid "body stream already read" error
+    // Read response body as text first to handle non-JSON responses
+    const responseText = await response.text();
+    console.log(`[API POST] ${endpoint} response body:`, responseText.substring(0, 200));
+    
     let result;
     try {
-      result = await response.json();
+      result = JSON.parse(responseText);
     } catch (parseError) {
-      // If JSON parsing fails, create a generic error
-      const error = new Error('Failed to parse server response');
-      error.response = { data: null, status: response.status };
+      console.error(`[API POST] JSON parse error for ${endpoint}:`, parseError, 'Raw:', responseText.substring(0, 500));
+      const error = new Error(`Expected JSON but got: ${responseText.substring(0, 100)}...`);
+      error.response = { data: responseText, status: response.status };
       throw error;
     }
     
     if (!response.ok) {
-      const error = new Error(result.detail || result.message || 'API request failed');
+      const errorMsg = result.detail || result.message || `API error: ${response.status}`;
+      console.error(`[API POST] ${endpoint} error:`, errorMsg);
+      const error = new Error(errorMsg);
       error.response = { data: result, status: response.status };
       throw error;
     }
@@ -490,28 +507,44 @@ export default {
       headers['Authorization'] = `Bearer ${token}`;
     }
     
-    const response = await fetch(`${API_URL}${endpoint}`, {
-      method: 'GET',
-      headers,
-    });
+    console.log(`[API GET] ${endpoint}`, { hasToken: !!token });
+    
+    let response;
+    try {
+      response = await fetch(`${API_URL}${endpoint}`, {
+        method: 'GET',
+        headers,
+      });
+    } catch (fetchError) {
+      console.error(`[API GET] Network error for ${endpoint}:`, fetchError);
+      const error = new Error(`Network error: ${fetchError.message}`);
+      error.response = { data: null, status: 0 };
+      throw error;
+    }
+    
+    console.log(`[API GET] ${endpoint} response status:`, response.status);
     
     if (response.status === 401) {
       clearAuth();
     }
     
-    // Parse response safely
+    // Read response body as text first to handle non-JSON responses
+    const responseText = await response.text();
+    
     let result;
     try {
-      result = await response.json();
+      result = JSON.parse(responseText);
     } catch (parseError) {
-      // If JSON parsing fails, create a generic error
-      const error = new Error('Failed to parse server response');
-      error.response = { data: null, status: response.status };
+      console.error(`[API GET] JSON parse error for ${endpoint}:`, parseError, 'Raw:', responseText.substring(0, 500));
+      const error = new Error(`Expected JSON but got: ${responseText.substring(0, 100)}...`);
+      error.response = { data: responseText, status: response.status };
       throw error;
     }
     
     if (!response.ok) {
-      const error = new Error(result.detail || result.message || 'API request failed');
+      const errorMsg = result.detail || result.message || `API error: ${response.status}`;
+      console.error(`[API GET] ${endpoint} error:`, errorMsg);
+      const error = new Error(errorMsg);
       error.response = { data: result, status: response.status };
       throw error;
     }
