@@ -124,7 +124,7 @@ const request = async (endpoint, options = {}) => {
     data = JSON.parse(responseText);
   } catch (parseError) {
     console.error(`[API ${method}] ${endpoint} - JSON PARSE ERROR:`, parseError.message);
-    const error = new Error(`Invalid JSON: ${responseText.substring(0, 100)}`);
+    const error = new Error(`Invalid JSON response. Raw (first 300 chars): ${responseText.substring(0, 300)}`);
     error.status = response.status;
     error.rawResponse = responseText;
     throw error;
