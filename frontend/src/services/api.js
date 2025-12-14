@@ -158,7 +158,7 @@ const request = async (endpoint, options = {}) => {
   }
   
   // ============================================================
-  // STEP 4: HANDLE ERRORS - Uses parsed data, no re-reading
+  // STEP 5: HANDLE ERRORS - Uses parsed data, no re-reading
   // ============================================================
   if (!response.ok) {
     const errorMsg = data.detail || data.message || `Request failed with status ${response.status}`;
