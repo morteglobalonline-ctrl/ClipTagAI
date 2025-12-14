@@ -245,8 +245,8 @@ class TestJobs:
     
     @pytest.mark.asyncio
     async def test_job_status(self):
-        # Wait for job to complete (real video processing takes longer)
-        await asyncio.sleep(10)
+        # Wait for voiceover job to complete (TTS is fast, ~3-5 seconds)
+        await asyncio.sleep(5)
         
         async with httpx.AsyncClient() as client:
             response = await client.get(
@@ -255,7 +255,7 @@ class TestJobs:
             )
             assert response.status_code == 200, f"Job status failed: {response.text}"
             data = response.json()
-            assert data["status"] == "completed"
+            assert data["status"] == "completed", f"Job not completed: {data}"
             assert data["progress"] == 100
     
     @pytest.mark.asyncio
@@ -269,9 +269,9 @@ class TestJobs:
             data = response.json()
             assert "output_data" in data
             assert "logs" in data
-            # Auto clip returns clips array
-            assert "clips" in data["output_data"]
-            assert len(data["output_data"]["clips"]) > 0
+            # Voiceover returns audio_url and voice info
+            assert "audio_url" in data["output_data"] or "audio_download_url" in data["output_data"]
+            assert "voice_used" in data["output_data"]
     
     @pytest.mark.asyncio
     async def test_list_jobs(self):
