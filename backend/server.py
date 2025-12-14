@@ -139,6 +139,11 @@ OUTPUT_DIR = Path('/app/backend/outputs')
 OUTPUT_DIR.mkdir(exist_ok=True)
 app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
 
+# Mount static files for YouTube media downloads
+MEDIA_DIR = Path('/app/backend/media')
+MEDIA_DIR.mkdir(exist_ok=True)
+app.mount("/media", StaticFiles(directory=str(MEDIA_DIR)), name="media")
+
 
 # API v1 alias (for future versioning)
 v1_router = APIRouter(prefix="/api/v1")
