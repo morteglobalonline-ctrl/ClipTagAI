@@ -260,28 +260,28 @@ async def create_voiceover(
     request: VoiceoverRequest,
     current_user: UserInDB = Depends(get_current_active_user),
     job_service: JobService = Depends(get_job_service),
-    credit_service: CreditService = Depends(get_credit_service),
     db = Depends(get_db)
 ):
-    """Generate AI voiceover from text"""
-    # Estimate voiceover minutes
-    estimated_minutes = len(request.text) / 900  # ~900 chars per minute
+    """
+    Generate AI voiceover from text using edge-tts.
     
-    # Check credits
-    success, message = await credit_service.use_voiceover_minutes(
-        current_user.id,
-        estimated_minutes
-    )
-    if not success:
+    Supported languages: en (English), tr (Turkish), es (Spanish), fr (French), de (German)
+    
+    Returns MP3 audio file with download link.
+    
+    Limits: Max 2000 characters
+    """
+    # Validate text length
+    if len(request.text) > 2000:
         raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail=message
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Text too long ({len(request.text)} chars). Maximum is 2000 characters."
         )
     
     # Create project
     project = Project(
         user_id=current_user.id,
-        name=f'Voiceover - {request.voice_id}',
+        name=f'Voiceover - {request.language.upper()} - {request.text[:30]}...',
         type=ProjectType.VOICEOVER,
         input_data=request.dict()
     )
@@ -299,8 +299,7 @@ async def create_voiceover(
         project_id=project.id,
         job_id=job.id,
         status='queued',
-        message='Voiceover generation started.',
-        estimated_duration=estimated_minutes * 60  # Convert to seconds
+        message=f'Voiceover generation started for {request.language.upper()}.'
     )
 
 
