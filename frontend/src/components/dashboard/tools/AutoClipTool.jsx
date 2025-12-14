@@ -496,8 +496,8 @@ const AutoClipTool = () => {
             <div>
               <p className="text-white font-medium">Supported Sources</p>
               <p className="text-gray-400 text-sm">
-                <strong>Direct URLs:</strong> MP4, MOV, WebM files<br />
-                <strong>YouTube:</strong> Any public video (max 20 minutes)<br />
+                <strong>Direct URLs:</strong> MP4, MOV, WebM files (recommended)<br />
+                <strong>YouTube:</strong> May be limited due to platform restrictions<br />
                 <strong>File Upload:</strong> Videos up to 500MB
               </p>
             </div>
