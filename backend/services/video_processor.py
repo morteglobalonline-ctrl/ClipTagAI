@@ -160,7 +160,7 @@ class VideoProcessingService:
             if progress_callback:
                 await progress_callback(20, "Rendering video...")
             
-            logger.info(f"Running ffmpeg command...")
+            logger.info("Running ffmpeg command...")
             
             # Run ffmpeg with timeout
             process = await asyncio.create_subprocess_exec(
