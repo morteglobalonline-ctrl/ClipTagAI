@@ -29,7 +29,7 @@ async def lifespan(app: FastAPI):
     logger.info("ClipTagAI Backend Starting...")
     
     # Initialize database connection
-    client = get_db_client()
+    get_db_client()  # Initialize connection
     logger.info("Database connection established")
     
     # Ensure upload directory exists
