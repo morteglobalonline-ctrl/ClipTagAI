@@ -295,12 +295,21 @@ export const toolsAPI = {
 /**
  * Jobs API - SINGLE SOURCE OF TRUTH
  * 
- * RULE: Only GET /jobs/{id} is used - NOT /jobs/{id}/status
+ * v1.0 Flow:
+ * 1. Poll /jobs/{id}/status for lightweight status checks
+ * 2. When completed, fetch /jobs/{id} for full output_data
  */
 export const jobsAPI = {
   /**
+   * Get job status (lightweight - for polling)
+   */
+  getStatus: async (jobId) => {
+    return request(`/jobs/${jobId}/status`);
+  },
+  
+  /**
    * Get full job details including output_data
-   * This is the ONLY endpoint frontend should use for job status
+   * Call this only when status is 'completed'
    */
   get: async (jobId) => {
     return request(`/jobs/${jobId}`);
