@@ -56,13 +56,13 @@ export const setUser = (user) => {
 /**
  * CORE REQUEST HELPER - THE ONLY WAY TO MAKE API CALLS
  * 
- * - Reads response ONCE as text
- * - Parses JSON ONCE
- * - Throws explicit errors
+ * CRITICAL: Response body is read EXACTLY ONCE using text()
+ * JSON is parsed from the text string, NOT using response.json()
  */
 const request = async (endpoint, options = {}) => {
   const token = getToken();
   const isFormData = options.body instanceof FormData;
+  const method = options.method || 'GET';
   
   const headers = {};
   
@@ -79,6 +79,9 @@ const request = async (endpoint, options = {}) => {
   // Merge with custom headers
   Object.assign(headers, options.headers || {});
   
+  // DEBUG: Log request
+  console.log(`[API ${method}] ${endpoint} - starting request`);
+  
   let response;
   try {
     response = await fetch(`${API_URL}${endpoint}`, {
@@ -86,25 +89,42 @@ const request = async (endpoint, options = {}) => {
       headers,
     });
   } catch (networkError) {
+    console.error(`[API ${method}] ${endpoint} - NETWORK ERROR:`, networkError.message);
     const error = new Error(`Network error: ${networkError.message}`);
     error.status = 0;
     throw error;
   }
+  
+  // DEBUG: Log response status
+  console.log(`[API ${method}] ${endpoint} - status: ${response.status}`);
   
   // Handle 401 - clear auth
   if (response.status === 401) {
     clearAuth();
   }
   
-  // Read response body ONCE as text
-  const responseText = await response.text();
+  // CRITICAL: Read response body EXACTLY ONCE as text
+  // DO NOT call response.json() anywhere - we parse from text
+  let responseText;
+  try {
+    responseText = await response.text();
+  } catch (readError) {
+    console.error(`[API ${method}] ${endpoint} - BODY READ ERROR:`, readError.message);
+    const error = new Error(`Failed to read response body: ${readError.message}`);
+    error.status = response.status;
+    throw error;
+  }
   
-  // Parse JSON ONCE
+  // DEBUG: Log first 200 chars of response body
+  console.log(`[API ${method}] ${endpoint} - body (first 200): ${responseText.substring(0, 200)}`);
+  
+  // Parse JSON from text string (NOT using response.json())
   let data;
   try {
     data = JSON.parse(responseText);
   } catch (parseError) {
-    const error = new Error(`Invalid JSON response: ${responseText.substring(0, 100)}`);
+    console.error(`[API ${method}] ${endpoint} - JSON PARSE ERROR:`, parseError.message);
+    const error = new Error(`Invalid JSON: ${responseText.substring(0, 100)}`);
     error.status = response.status;
     error.rawResponse = responseText;
     throw error;
@@ -112,7 +132,9 @@ const request = async (endpoint, options = {}) => {
   
   // Handle non-OK responses
   if (!response.ok) {
-    const error = new Error(data.detail || data.message || `Request failed: ${response.status}`);
+    const errorMsg = data.detail || data.message || `Request failed: ${response.status}`;
+    console.error(`[API ${method}] ${endpoint} - API ERROR:`, errorMsg);
+    const error = new Error(errorMsg);
     error.status = response.status;
     error.data = data;
     throw error;
