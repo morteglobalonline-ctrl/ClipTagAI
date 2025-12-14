@@ -190,9 +190,10 @@ class TestTools:
                 f"{BASE_URL}/tools/auto-clip",
                 headers={"Authorization": f"Bearer {TOKEN}"},
                 json={
-                    "video_url": "https://youtube.com/watch?v=test",
+                    "video_url": "https://www.w3schools.com/html/mov_bbb.mp4",
                     "num_clips": 3,
-                    "target_duration": 30
+                    "clip_duration_min": 5,
+                    "clip_duration_max": 10
                 }
             )
             assert response.status_code == 200, f"Auto clip failed: {response.text}"
