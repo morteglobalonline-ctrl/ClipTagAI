@@ -1,57 +1,11 @@
+/**
+ * Video Ranking Tool - COMING SOON
+ * Video analytics is not yet implemented
+ */
 import React, { useState } from 'react';
-import { BarChart3, TrendingUp, TrendingDown, Eye, ThumbsUp, MessageSquare, Share2, Clock, Filter } from 'lucide-react';
+import { BarChart3, TrendingUp, Eye, ThumbsUp, MessageSquare, Share2, Clock, AlertCircle, LineChart, Target } from 'lucide-react';
 import { Button } from '../../ui/button';
-
-const videoRankings = [
-  {
-    id: 1,
-    title: 'Morning Motivation Tips',
-    thumbnail: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=120&h=160&fit=crop',
-    platform: 'TikTok',
-    views: '125.4K',
-    likes: '8.2K',
-    comments: '342',
-    shares: '1.2K',
-    trend: 'up',
-    score: 94
-  },
-  {
-    id: 2,
-    title: 'Tech Review Split Screen',
-    thumbnail: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=120&h=160&fit=crop',
-    platform: 'YouTube',
-    views: '89.2K',
-    likes: '5.1K',
-    comments: '156',
-    shares: '890',
-    trend: 'up',
-    score: 87
-  },
-  {
-    id: 3,
-    title: 'Horror Story Time',
-    thumbnail: 'https://images.unsplash.com/photo-1509248961895-40d6d2b57cc2?w=120&h=160&fit=crop',
-    platform: 'Instagram',
-    views: '45.6K',
-    likes: '3.4K',
-    comments: '89',
-    shares: '234',
-    trend: 'down',
-    score: 72
-  },
-  {
-    id: 4,
-    title: 'Cooking ASMR',
-    thumbnail: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=120&h=160&fit=crop',
-    platform: 'TikTok',
-    views: '67.8K',
-    likes: '4.5K',
-    comments: '201',
-    shares: '567',
-    trend: 'up',
-    score: 81
-  },
-];
+import { ComingSoonBanner } from '../../shared/ComingSoon';
 
 const VideoRankingTool = () => {
   const [timeRange, setTimeRange] = useState('7d');
@@ -71,143 +25,106 @@ const VideoRankingTool = () => {
         </div>
       </div>
 
-      {/* Stats Overview */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      {/* Coming Soon Banner */}
+      <ComingSoonBanner message="Video analytics & ranking is coming soon" />
+
+      {/* Stats Overview - Placeholder */}
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 opacity-60">
         <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/5">
           <div className="flex items-center gap-2 mb-2">
             <Eye className="w-4 h-4 text-gray-400" />
             <span className="text-sm text-gray-400">Total Views</span>
           </div>
-          <p className="text-2xl font-bold text-white">328.0K</p>
-          <p className="text-xs text-green-400 flex items-center gap-1 mt-1">
-            <TrendingUp className="w-3 h-3" /> +12.5%
-          </p>
+          <p className="text-2xl font-bold text-white">--</p>
+          <p className="text-xs text-gray-500 mt-1">Connect to view</p>
         </div>
         <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/5">
           <div className="flex items-center gap-2 mb-2">
             <ThumbsUp className="w-4 h-4 text-gray-400" />
             <span className="text-sm text-gray-400">Total Likes</span>
           </div>
-          <p className="text-2xl font-bold text-white">21.2K</p>
-          <p className="text-xs text-green-400 flex items-center gap-1 mt-1">
-            <TrendingUp className="w-3 h-3" /> +8.3%
-          </p>
+          <p className="text-2xl font-bold text-white">--</p>
+          <p className="text-xs text-gray-500 mt-1">Connect to view</p>
         </div>
         <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/5">
           <div className="flex items-center gap-2 mb-2">
             <MessageSquare className="w-4 h-4 text-gray-400" />
             <span className="text-sm text-gray-400">Comments</span>
           </div>
-          <p className="text-2xl font-bold text-white">788</p>
-          <p className="text-xs text-green-400 flex items-center gap-1 mt-1">
-            <TrendingUp className="w-3 h-3" /> +5.2%
-          </p>
+          <p className="text-2xl font-bold text-white">--</p>
+          <p className="text-xs text-gray-500 mt-1">Connect to view</p>
         </div>
         <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/5">
           <div className="flex items-center gap-2 mb-2">
             <Share2 className="w-4 h-4 text-gray-400" />
             <span className="text-sm text-gray-400">Shares</span>
           </div>
-          <p className="text-2xl font-bold text-white">2.9K</p>
-          <p className="text-xs text-red-400 flex items-center gap-1 mt-1">
-            <TrendingDown className="w-3 h-3" /> -2.1%
-          </p>
+          <p className="text-2xl font-bold text-white">--</p>
+          <p className="text-xs text-gray-500 mt-1">Connect to view</p>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex items-center justify-between">
+      {/* Filters - Disabled */}
+      <div className="flex items-center justify-between opacity-60">
         <div className="flex gap-2">
           {['24h', '7d', '30d', 'All'].map((range) => (
             <Button
               key={range}
               variant={timeRange === range ? 'default' : 'outline'}
-              onClick={() => setTimeRange(range)}
               className={timeRange === range ? 'bg-white text-black' : 'border-white/10 text-gray-400'}
               size="sm"
+              disabled
             >
               {range}
             </Button>
           ))}
         </div>
-        <Button variant="outline" className="border-white/10 text-gray-400">
-          <Filter className="w-4 h-4 mr-2" />
-          Filter
-        </Button>
       </div>
 
-      {/* Rankings Table */}
+      {/* Empty Rankings Table */}
       <div className="rounded-2xl bg-white/[0.02] border border-white/5 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-white/5">
-                <th className="text-left text-xs text-gray-500 font-medium p-4">Rank</th>
-                <th className="text-left text-xs text-gray-500 font-medium p-4">Video</th>
-                <th className="text-left text-xs text-gray-500 font-medium p-4">Platform</th>
-                <th className="text-left text-xs text-gray-500 font-medium p-4">Views</th>
-                <th className="text-left text-xs text-gray-500 font-medium p-4">Likes</th>
-                <th className="text-left text-xs text-gray-500 font-medium p-4">Comments</th>
-                <th className="text-left text-xs text-gray-500 font-medium p-4">Shares</th>
-                <th className="text-left text-xs text-gray-500 font-medium p-4">Score</th>
-              </tr>
-            </thead>
-            <tbody>
-              {videoRankings.map((video, index) => (
-                <tr key={video.id} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-                  <td className="p-4">
-                    <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                      index === 0 ? 'bg-yellow-500/20 text-yellow-400' :
-                      index === 1 ? 'bg-gray-400/20 text-gray-300' :
-                      index === 2 ? 'bg-orange-500/20 text-orange-400' :
-                      'bg-white/5 text-gray-500'
-                    }`}>
-                      {index + 1}
-                    </span>
-                  </td>
-                  <td className="p-4">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={video.thumbnail}
-                        alt={video.title}
-                        className="w-12 h-16 rounded-lg object-cover"
-                      />
-                      <span className="text-white font-medium">{video.title}</span>
-                    </div>
-                  </td>
-                  <td className="p-4">
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                      video.platform === 'TikTok' ? 'bg-pink-500/20 text-pink-400' :
-                      video.platform === 'YouTube' ? 'bg-red-500/20 text-red-400' :
-                      'bg-purple-500/20 text-purple-400'
-                    }`}>
-                      {video.platform}
-                    </span>
-                  </td>
-                  <td className="p-4 text-gray-300">{video.views}</td>
-                  <td className="p-4 text-gray-300">{video.likes}</td>
-                  <td className="p-4 text-gray-300">{video.comments}</td>
-                  <td className="p-4 text-gray-300">{video.shares}</td>
-                  <td className="p-4">
-                    <div className="flex items-center gap-2">
-                      <span className={`font-bold ${
-                        video.score >= 90 ? 'text-green-400' :
-                        video.score >= 80 ? 'text-yellow-400' :
-                        'text-orange-400'
-                      }`}>
-                        {video.score}
-                      </span>
-                      {video.trend === 'up' ? (
-                        <TrendingUp className="w-4 h-4 text-green-400" />
-                      ) : (
-                        <TrendingDown className="w-4 h-4 text-red-400" />
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="p-12 text-center">
+          <BarChart3 className="w-16 h-16 text-gray-600 mx-auto mb-4" />
+          <p className="text-white font-semibold text-lg mb-2">No Videos Connected</p>
+          <p className="text-gray-500 text-sm mb-4">Connect your social accounts to see video analytics</p>
+          <Button disabled className="opacity-50 cursor-not-allowed">
+            Connect Accounts
+          </Button>
+        </div>
+      </div>
+
+      {/* Info Card */}
+      <div className="p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/20 flex items-start gap-3">
+        <Clock className="w-5 h-5 text-yellow-400 flex-shrink-0 mt-0.5" />
+        <div>
+          <p className="text-white font-medium">How it will work</p>
+          <p className="text-gray-400 text-sm">
+            Once enabled, you'll connect your YouTube, TikTok, and Instagram accounts 
+            to see real-time analytics. Track views, engagement, and identify your 
+            top-performing content across all platforms.
+          </p>
+        </div>
+      </div>
+
+      {/* Features Preview */}
+      <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5">
+        <h2 className="text-lg font-semibold text-white mb-4">Upcoming Features</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="p-4 rounded-xl bg-white/5">
+            <LineChart className="w-6 h-6 text-yellow-400 mb-2" />
+            <p className="text-white font-medium text-sm">Real-time Analytics</p>
+            <p className="text-gray-500 text-xs mt-1">Live view & engagement tracking</p>
+          </div>
+          <div className="p-4 rounded-xl bg-white/5">
+            <Target className="w-6 h-6 text-yellow-400 mb-2" />
+            <p className="text-white font-medium text-sm">Performance Score</p>
+            <p className="text-gray-500 text-xs mt-1">AI-powered video ranking</p>
+          </div>
+          <div className="p-4 rounded-xl bg-white/5">
+            <TrendingUp className="w-6 h-6 text-yellow-400 mb-2" />
+            <p className="text-white font-medium text-sm">Growth Insights</p>
+            <p className="text-gray-500 text-xs mt-1">Trends & recommendations</p>
+          </div>
         </div>
       </div>
     </div>

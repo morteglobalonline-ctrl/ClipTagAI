@@ -1,28 +1,16 @@
+/**
+ * Transcription Tool - COMING SOON
+ * AI transcription is not yet implemented
+ */
 import React, { useState } from 'react';
-import { Captions, Upload, Link as LinkIcon, Download, Copy, Sparkles } from 'lucide-react';
+import { Captions, Upload, Link as LinkIcon, Clock, AlertCircle, FileText } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
-import { Textarea } from '../../ui/textarea';
+import { ComingSoonBanner } from '../../shared/ComingSoon';
 
 const TranscriptionTool = () => {
   const [inputMethod, setInputMethod] = useState('url');
   const [videoUrl, setVideoUrl] = useState('');
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [transcription, setTranscription] = useState('');
-
-  const handleTranscribe = () => {
-    setIsProcessing(true);
-    setTimeout(() => {
-      setIsProcessing(false);
-      setTranscription(`[00:00] Hello and welcome to today's video.
-[00:05] In this video, we're going to explore the amazing world of AI video creation.
-[00:12] First, let me show you how easy it is to create viral content.
-[00:18] All you need to do is upload your script, choose a voice, and let the AI do the rest.
-[00:26] The platform will automatically generate professional-looking videos.
-[00:32] You can customize everything from the background to the music.
-[00:38] Let's dive in and see how it works...`);
-    }, 3000);
-  };
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
@@ -39,8 +27,11 @@ const TranscriptionTool = () => {
         </div>
       </div>
 
+      {/* Coming Soon Banner */}
+      <ComingSoonBanner message="AI Transcription is coming soon" />
+
       {/* Input Section */}
-      <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5">
+      <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5 opacity-60">
         <h2 className="text-lg font-semibold text-white mb-4">Upload Video</h2>
         
         {/* Input Method Toggle */}
@@ -49,6 +40,7 @@ const TranscriptionTool = () => {
             variant={inputMethod === 'url' ? 'default' : 'outline'}
             onClick={() => setInputMethod('url')}
             className={inputMethod === 'url' ? 'bg-white text-black' : 'border-white/10 text-gray-400'}
+            disabled
           >
             <LinkIcon className="w-4 h-4 mr-2" />
             Video URL
@@ -57,6 +49,7 @@ const TranscriptionTool = () => {
             variant={inputMethod === 'upload' ? 'default' : 'outline'}
             onClick={() => setInputMethod('upload')}
             className={inputMethod === 'upload' ? 'bg-white text-black' : 'border-white/10 text-gray-400'}
+            disabled
           >
             <Upload className="w-4 h-4 mr-2" />
             Upload File
@@ -73,11 +66,12 @@ const TranscriptionTool = () => {
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
                 className="bg-white/5 border-white/10 text-white placeholder:text-gray-500"
+                disabled
               />
             </div>
           </div>
         ) : (
-          <div className="border-2 border-dashed border-white/10 rounded-xl p-12 text-center hover:border-teal-500/50 transition-colors cursor-pointer">
+          <div className="border-2 border-dashed border-white/10 rounded-xl p-12 text-center">
             <Upload className="w-12 h-12 text-gray-500 mx-auto mb-4" />
             <p className="text-white font-medium mb-2">Drop your video here</p>
             <p className="text-gray-500 text-sm">MP4, MOV, or audio files up to 500MB</p>
@@ -85,52 +79,54 @@ const TranscriptionTool = () => {
         )}
       </div>
 
-      {/* Transcribe Button */}
-      {!transcription && (
-        <div className="flex justify-center">
-          <Button
-            onClick={handleTranscribe}
-            disabled={!videoUrl || isProcessing}
-            className="bg-gradient-to-r from-teal-500 to-green-500 hover:from-teal-600 hover:to-green-600 text-white font-semibold px-12 py-6 text-lg rounded-xl flex items-center gap-2 disabled:opacity-50"
-          >
-            {isProcessing ? (
-              <>
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Transcribing...
-              </>
-            ) : (
-              <>
-                <Captions className="w-5 h-5" />
-                Transcribe Video
-              </>
-            )}
-          </Button>
+      {/* Transcribe Button - Disabled */}
+      <div className="flex flex-col items-center gap-4">
+        <Button
+          disabled
+          className="bg-gradient-to-r from-teal-500 to-green-500 text-white font-semibold px-12 py-6 text-lg rounded-xl flex items-center gap-2 opacity-50 cursor-not-allowed"
+        >
+          <Captions className="w-5 h-5" />
+          Transcribe Video
+        </Button>
+        <div className="flex items-center gap-2 text-yellow-400 text-sm">
+          <AlertCircle className="w-4 h-4" />
+          <span>AI transcription is coming soon</span>
         </div>
-      )}
+      </div>
 
-      {/* Transcription Result */}
-      {transcription && (
-        <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-white">Transcription Result</h2>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" className="border-white/10 text-gray-400">
-                <Copy className="w-4 h-4 mr-2" />
-                Copy
-              </Button>
-              <Button variant="outline" size="sm" className="border-white/10 text-gray-400">
-                <Download className="w-4 h-4 mr-2" />
-                Export SRT
-              </Button>
-            </div>
-          </div>
-          <Textarea
-            value={transcription}
-            readOnly
-            className="min-h-[300px] bg-white/5 border-white/10 text-white font-mono text-sm"
-          />
+      {/* Info Card */}
+      <div className="p-4 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-start gap-3">
+        <Clock className="w-5 h-5 text-teal-400 flex-shrink-0 mt-0.5" />
+        <div>
+          <p className="text-white font-medium">How it will work</p>
+          <p className="text-gray-400 text-sm">
+            Once enabled, our AI will analyze your video's audio and generate accurate 
+            transcripts with timestamps. You'll be able to export as SRT, VTT, or plain text.
+          </p>
         </div>
-      )}
+      </div>
+
+      {/* Features Preview */}
+      <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5">
+        <h2 className="text-lg font-semibold text-white mb-4">Upcoming Features</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="p-4 rounded-xl bg-white/5">
+            <FileText className="w-6 h-6 text-teal-400 mb-2" />
+            <p className="text-white font-medium text-sm">Multiple Formats</p>
+            <p className="text-gray-500 text-xs mt-1">Export as SRT, VTT, TXT</p>
+          </div>
+          <div className="p-4 rounded-xl bg-white/5">
+            <Captions className="w-6 h-6 text-teal-400 mb-2" />
+            <p className="text-white font-medium text-sm">Timestamps</p>
+            <p className="text-gray-500 text-xs mt-1">Word-level timing</p>
+          </div>
+          <div className="p-4 rounded-xl bg-white/5">
+            <Clock className="w-6 h-6 text-teal-400 mb-2" />
+            <p className="text-white font-medium text-sm">Multi-language</p>
+            <p className="text-gray-500 text-xs mt-1">50+ languages supported</p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

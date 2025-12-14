@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import './App.css';
+import { AuthProvider } from './contexts/AuthContext';
 import HomePage from './pages/HomePage';
 import DashboardLayout from './pages/DashboardLayout';
 import DashboardHome from './components/dashboard/DashboardHome';
@@ -16,25 +17,27 @@ import EditVideoTool from './components/dashboard/tools/EditVideoTool';
 
 function App() {
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/dashboard" element={<DashboardLayout />}>
-            <Route index element={<DashboardHome />} />
-            <Route path="auto-clip" element={<AutoClipTool />} />
-            <Route path="split-screen" element={<SplitScreenTool />} />
-            <Route path="text-story" element={<TextStoryTool />} />
-            <Route path="faceless" element={<FacelessTool />} />
-            <Route path="voiceover" element={<VoiceoverTool />} />
-            <Route path="transcription" element={<TranscriptionTool />} />
-            <Route path="ai-images" element={<AIImagesTool />} />
-            <Route path="video-ranking" element={<VideoRankingTool />} />
-            <Route path="edit-video" element={<EditVideoTool />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </div>
+    <AuthProvider>
+      <div className="App">
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/dashboard" element={<DashboardLayout />}>
+              <Route index element={<DashboardHome />} />
+              <Route path="auto-clip" element={<AutoClipTool />} />
+              <Route path="split-screen" element={<SplitScreenTool />} />
+              <Route path="text-story" element={<TextStoryTool />} />
+              <Route path="faceless" element={<FacelessTool />} />
+              <Route path="voiceover" element={<VoiceoverTool />} />
+              <Route path="transcription" element={<TranscriptionTool />} />
+              <Route path="ai-images" element={<AIImagesTool />} />
+              <Route path="video-ranking" element={<VideoRankingTool />} />
+              <Route path="edit-video" element={<EditVideoTool />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </div>
+    </AuthProvider>
   );
 }
 
