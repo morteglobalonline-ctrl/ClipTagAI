@@ -13,6 +13,7 @@ import os
 from config import CORS_ORIGINS, UPLOAD_DIR
 from utils.dependencies import get_db_client, close_db_client
 from routers import auth_router, projects_router, videos_router, tools_router, jobs_router
+from routers.ingest import router as ingest_router
 
 # Configure logging
 logging.basicConfig(
