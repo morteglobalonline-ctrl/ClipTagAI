@@ -427,20 +427,22 @@ export default {
   isYouTubeUrl,
   isAuthenticated,
   TOOL_STATUS,
-  // Convenience methods for direct API calls
+  // Convenience methods for direct API calls (axios-like interface)
   post: async (endpoint, data, options = {}) => {
-    return apiRequest(endpoint, {
+    const isMultipart = options.headers?.['Content-Type'] === 'multipart/form-data';
+    const result = await apiRequest(endpoint, {
       method: 'POST',
-      body: options.headers?.['Content-Type'] === 'multipart/form-data' 
-        ? data 
-        : JSON.stringify(data),
+      body: isMultipart ? data : JSON.stringify(data),
+      headers: isMultipart ? { 'Content-Type': 'multipart/form-data' } : undefined,
       ...options,
     });
+    return { data: result };
   },
   get: async (endpoint, options = {}) => {
-    return apiRequest(endpoint, {
+    const result = await apiRequest(endpoint, {
       method: 'GET',
       ...options,
     });
+    return { data: result };
   },
 };
