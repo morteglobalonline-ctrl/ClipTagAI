@@ -422,7 +422,9 @@ export default {
   videos: videosAPI,
   tools: toolsAPI,
   jobs: jobsAPI,
+  ingest: ingestAPI,
   getOutputUrl,
+  isYouTubeUrl,
   isAuthenticated,
   TOOL_STATUS,
 };
