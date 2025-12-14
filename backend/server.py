@@ -122,6 +122,7 @@ api_router.include_router(projects_router)
 api_router.include_router(videos_router)
 api_router.include_router(tools_router)
 api_router.include_router(jobs_router)
+api_router.include_router(ingest_router)
 
 
 # Mount API router
