@@ -132,6 +132,8 @@ class JobService:
                 output_data = await self._process_auto_clip(job)
             elif job.job_type == JobType.TRANSCRIPTION:
                 output_data = await self._process_transcription(job)
+            elif job.job_type == JobType.VOICEOVER:
+                output_data = await self._process_voiceover(job)
             else:
                 # Use mocked processing for other job types
                 output_data = await self._process_mocked(job)
