@@ -43,7 +43,7 @@ const Footer = () => {
 
         <div className="mt-12 pt-8 border-t border-white/5 text-center">
           <p className="text-gray-600 text-sm">
-            © {new Date().getFullYear()} ClipWayAI. All rights reserved.
+            © {new Date().getFullYear()} ClipTek AI. All rights reserved.
           </p>
         </div>
       </div>
