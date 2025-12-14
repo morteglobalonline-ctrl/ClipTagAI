@@ -272,10 +272,10 @@ const SplitScreenTool = () => {
         
         {/* YouTube Support Info */}
         {(isYouTubeUrl(topVideoUrl) || isYouTubeUrl(bottomVideoUrl)) && (
-          <div className="mt-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20">
-            <p className="text-red-300 text-sm flex items-center gap-2">
+          <div className="mt-4 p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
+            <p className="text-yellow-300 text-sm flex items-center gap-2">
               <Youtube className="w-4 h-4" />
-              <span>YouTube videos will be downloaded automatically (max 20 min each)</span>
+              <span>YouTube support may be limited. Direct video URLs (MP4) are recommended.</span>
             </p>
           </div>
         )}
