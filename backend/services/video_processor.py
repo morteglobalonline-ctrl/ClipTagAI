@@ -10,7 +10,7 @@ import aiofiles
 import subprocess
 import logging
 from pathlib import Path
-from typing import Optional, Tuple, Dict, Any
+from typing import Optional, Tuple, Dict, Any, List
 from datetime import datetime
 
 logger = logging.getLogger('cliptagai.video')
