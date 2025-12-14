@@ -28,15 +28,29 @@ class VideoProcessingService:
     def __init__(self):
         self.processing_dir = PROCESSING_DIR
         self.output_dir = OUTPUT_DIR
+        self.media_dir = Path('/app/backend/media')
     
     async def download_video(self, url: str, filename: str) -> Tuple[bool, str, str]:
         """
-        Download video from URL to local storage
+        Download video from URL to local storage, or copy from local media path
         Returns: (success, file_path, error_message)
         """
         file_path = self.processing_dir / filename
         
         try:
+            # Check if it's a local media URL (from YouTube ingest)
+            if url.startswith('/media/'):
+                local_file = url.replace('/media/', '')
+                source_path = self.media_dir / local_file
+                if source_path.exists():
+                    # Copy to processing directory
+                    import shutil
+                    shutil.copy(str(source_path), str(file_path))
+                    logger.info(f"Copied local media to: {file_path}")
+                    return True, str(file_path), ""
+                else:
+                    return False, "", f"Local media file not found: {local_file}"
+            
             logger.info(f"Downloading video from: {url}")
             
             async with aiohttp.ClientSession() as session:
