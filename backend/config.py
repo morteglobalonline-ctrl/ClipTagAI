@@ -1,4 +1,4 @@
-"""ClipTagAI Backend Configuration"""
+"""ClipTek AI Backend Configuration"""
 import os
 from dotenv import load_dotenv
 from pathlib import Path
