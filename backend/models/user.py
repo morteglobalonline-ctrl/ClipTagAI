@@ -9,8 +9,8 @@ PlanType = Literal['free', 'starter', 'pro', 'premium']
 class UserCredits(BaseModel):
     """User credits tracking"""
     videos_remaining: int = 3
-    export_minutes_remaining: int = 10
-    voiceover_minutes_remaining: int = 5
+    export_minutes_remaining: float = 10.0
+    voiceover_minutes_remaining: float = 5.0
     ai_images_remaining: int = 10
     last_reset: datetime = Field(default_factory=datetime.utcnow)
 
