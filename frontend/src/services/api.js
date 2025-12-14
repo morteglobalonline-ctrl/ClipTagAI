@@ -432,10 +432,17 @@ export default {
     const token = getToken();
     const isMultipart = data instanceof FormData;
     
-    const headers = {};
+    // Build headers - merge with any passed options.headers
+    const headers = {
+      ...(options.headers || {}),
+    };
+    
+    // Only set Content-Type for non-multipart (let browser set it for FormData)
     if (!isMultipart) {
       headers['Content-Type'] = 'application/json';
     }
+    
+    // Always set Authorization if we have a token
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
@@ -444,14 +451,22 @@ export default {
       method: 'POST',
       headers,
       body: isMultipart ? data : JSON.stringify(data),
-      ...options,
     });
     
     if (response.status === 401) {
       clearAuth();
     }
     
-    const result = await response.json();
+    // Clone response before reading to avoid "body stream already read" error
+    let result;
+    try {
+      result = await response.json();
+    } catch (parseError) {
+      // If JSON parsing fails, create a generic error
+      const error = new Error('Failed to parse server response');
+      error.response = { data: null, status: response.status };
+      throw error;
+    }
     
     if (!response.ok) {
       const error = new Error(result.detail || result.message || 'API request failed');
@@ -464,9 +479,13 @@ export default {
   get: async (endpoint, options = {}) => {
     const token = getToken();
     
+    // Build headers - merge with any passed options.headers
     const headers = {
       'Content-Type': 'application/json',
+      ...(options.headers || {}),
     };
+    
+    // Always set Authorization if we have a token
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
@@ -474,14 +493,22 @@ export default {
     const response = await fetch(`${API_URL}${endpoint}`, {
       method: 'GET',
       headers,
-      ...options,
     });
     
     if (response.status === 401) {
       clearAuth();
     }
     
-    const result = await response.json();
+    // Parse response safely
+    let result;
+    try {
+      result = await response.json();
+    } catch (parseError) {
+      // If JSON parsing fails, create a generic error
+      const error = new Error('Failed to parse server response');
+      error.response = { data: null, status: response.status };
+      throw error;
+    }
     
     if (!response.ok) {
       const error = new Error(result.detail || result.message || 'API request failed');
