@@ -354,9 +354,9 @@ const AutoClipTool = () => {
                     )}
                   </div>
                   {isYouTubeUrl(videoUrl) && (
-                    <p className="text-green-400 text-xs mt-2 flex items-center gap-1">
-                      <CheckCircle className="w-3 h-3" />
-                      YouTube URL detected - will be downloaded automatically
+                    <p className="text-yellow-400 text-xs mt-2 flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3" />
+                      YouTube support may be limited. Direct video URLs (MP4) are recommended.
                     </p>
                   )}
                 </div>
