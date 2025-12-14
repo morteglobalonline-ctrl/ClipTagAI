@@ -286,7 +286,7 @@ backend:
         comment: "Both /api and /api/v1 prefixes work. OpenAPI docs at /api/docs."
 
 frontend:
-  - task: "ClipWayAI Landing Page"
+  - task: "ClipTagAI Landing Page"
     implemented: true
     working: true
     file: "/app/frontend/src/pages/HomePage.jsx"
@@ -309,6 +309,126 @@ frontend:
       - working: true
         agent: "main"
         comment: "Dashboard with sidebar, all 9 tool pages, recent projects, stats. Uses mock data."
+
+  - task: "AuthContext Integration"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/contexts/AuthContext.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "AuthContext integrated into App.js. Provides user, credits, login, register, logout functions globally."
+
+  - task: "Split Screen Tool - Backend Integration"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/components/dashboard/tools/SplitScreenTool.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "REAL IMPLEMENTATION. Top/Bottom layout works with ffmpeg backend. Left/Right and PIP show 'Coming Soon' badges. Job polling works."
+
+  - task: "Auto Clip Tool - Coming Soon"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/components/dashboard/tools/AutoClipTool.jsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Shows 'Coming Soon' banner. All inputs disabled. No fake outputs."
+
+  - task: "Transcription Tool - Coming Soon"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/components/dashboard/tools/TranscriptionTool.jsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Shows 'Coming Soon' banner. All inputs disabled. No fake transcript text."
+
+  - task: "Voiceover Tool - Coming Soon"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/components/dashboard/tools/VoiceoverTool.jsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Shows 'Coming Soon' banner. All inputs disabled. No fake audio generation."
+
+  - task: "Text Story Tool - Coming Soon"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/components/dashboard/tools/TextStoryTool.jsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Shows 'Coming Soon' banner. All inputs disabled."
+
+  - task: "Faceless Tool - Coming Soon"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/components/dashboard/tools/FacelessTool.jsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Shows 'Coming Soon' banner. All inputs disabled."
+
+  - task: "AI Images Tool - Coming Soon"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/components/dashboard/tools/AIImagesTool.jsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Shows 'Coming Soon' banner. All inputs disabled. No fake image generation."
+
+  - task: "Video Ranking Tool - Coming Soon"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/components/dashboard/tools/VideoRankingTool.jsx"
+    stuck_count: 0
+    priority: "low"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Shows 'Coming Soon' banner. No mock data display. Clear 'Connect accounts' placeholder."
+
+  - task: "Edit Video Tool - Coming Soon"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/components/dashboard/tools/EditVideoTool.jsx"
+    stuck_count: 0
+    priority: "low"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Shows 'Coming Soon' banner. Editor UI preview only, fully disabled."
 
 metadata:
   created_by: "main_agent"
