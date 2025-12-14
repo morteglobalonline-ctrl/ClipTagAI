@@ -444,8 +444,7 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Split Screen Tool - Backend Integration"
-    - "AuthContext Integration"
+    - "Auto Clip Tool - End-to-end Testing"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -457,3 +456,5 @@ agent_communication:
     message: "All 21 backend tests PASSED. Test coverage includes: Auth (7 tests), Projects (5 tests), Tools (3 tests), Jobs (3 tests), Credits (1 test), Health (2 tests). Backend is production-ready with mocked AI outputs."
   - agent: "main"
     message: "GLOBAL TOOL INTEGRATION PASS v1 COMPLETE. Changes: 1) AuthContext integrated into App.js, 2) Split Screen Tool now works end-to-end with real ffmpeg processing (Top/Bottom layout only), 3) All other tools (Auto Clip, Transcription, Voiceover, Text Story, Faceless, AI Images, Video Ranking, Edit Video) now show 'Coming Soon' banners with disabled inputs - NO fake outputs. Please test: a) Split Screen with sample video URLs, b) Verify all other tools show Coming Soon correctly."
+  - agent: "main"
+    message: "AUTO CLIP TOOL v1 COMPLETE. REAL IMPLEMENTATION using ffmpeg. Features: 1) Video URL input (direct MP4/MOV URLs), 2) File upload support, 3) Clip settings (duration range, number of clips), 4) AI Enhancement marked 'Coming Soon', 5) Job polling with progress, 6) Download links for generated clips. Tested: Creates real MP4 clips from source video. All 21 backend tests passing."
