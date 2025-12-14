@@ -128,6 +128,8 @@ class JobService:
             # Route to specific handler based on job type
             if job.job_type == JobType.SPLIT_SCREEN:
                 output_data = await self._process_split_screen(job)
+            elif job.job_type == JobType.AUTO_CLIP:
+                output_data = await self._process_auto_clip(job)
             else:
                 # Use mocked processing for other job types
                 output_data = await self._process_mocked(job)
