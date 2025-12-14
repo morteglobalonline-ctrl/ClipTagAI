@@ -403,6 +403,58 @@ class JobService:
             if source_path:
                 video_processor.cleanup_temp_files(source_path)
     
+    async def _process_voiceover(self, job: Job) -> Dict[str, Any]:
+        """
+        REAL Voiceover Processing using edge-tts
+        Converts text to speech and returns MP3 file
+        """
+        from services.voiceover_service import voiceover_service
+        
+        job_id = job.id
+        input_data = job.input_data
+        
+        # Get parameters
+        text = input_data.get('text', '')
+        language = input_data.get('language', 'en')
+        gender = input_data.get('gender', 'default')
+        
+        if not text:
+            raise ValueError("Text is required")
+        
+        # Progress callback
+        async def update_progress(progress: int, message: str):
+            await self.update_job_status(job_id, JobStatus.RUNNING, progress=progress)
+            await self.add_job_log(job_id, message)
+        
+        await update_progress(5, "Starting voiceover generation...")
+        
+        # Generate voiceover
+        success, result, error = await voiceover_service.generate_voiceover(
+            text=text,
+            language=language,
+            gender=gender,
+            progress_callback=update_progress
+        )
+        
+        if not success:
+            raise ValueError(f"Voiceover generation failed: {error}")
+        
+        await update_progress(98, "Finalizing...")
+        
+        return {
+            'audio_url': result['audio_url'],
+            'audio_download_url': result['audio_url'],
+            'filename': result['filename'],
+            'voice_used': result['voice_used'],
+            'language': result['language'],
+            'language_name': result['language_name'],
+            'duration_sec': result['duration_sec'],
+            'file_size': result['file_size'],
+            'text_length': result['text_length'],
+            'word_count': result['word_count'],
+            'status': 'completed'
+        }
+    
     async def _process_mocked(self, job: Job) -> Dict[str, Any]:
         """Mocked processing for other job types"""
         job_id = job.id
